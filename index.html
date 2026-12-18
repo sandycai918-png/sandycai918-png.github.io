@@ -614,8 +614,10 @@ $("saveBtn").onclick = async () => {
       if (created) records.unshift(created);
       toast("已保存");
     }
+    const savedMonth = String(rec.pay_date || "").slice(0, 7);
     resetForm();
     sortRecords();
+    if (savedMonth && savedMonth !== currentMonth) setMonth(savedMonth);
   } catch (e) {
     handleError(e, "保存失败");
   } finally {
