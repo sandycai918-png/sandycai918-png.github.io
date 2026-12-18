@@ -868,10 +868,25 @@ function parseInvoiceQR(text) {
     const md = text.match(/(\d{4})[-年](\d{1,2})[-月](\d{1,2})/);
     if (md) out.date = md[1] + "-" + String(md[2]).padStart(2,"0") + "-" + String(md[3]).padStart(2,"0");
   }
+  const sellerM = text.match(/(?:销售方|销方)[：:\s]*([^\s,，]{2,40}?(?:公司|厂|店|中心|经营部))/);
+  if (sellerM) out.seller = sellerM[1];
   return out;
 }
 
-function applyInvoiceQR(text) {
+async function tryFetchInvoice(url) {
+  try {
+    const res = await fetch(url, {mode: "cors"});
+    if (!res.ok) return null;
+    const html = await res.text();
+    const plain = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+    const inv = parseInvoiceQR(plain);
+    const seller = plain.match(/(?:销售方|销方|开票方)[：:\s]*([^\s]{2,40}?(?:公司|厂|店|中心|经营部))/);
+    if (seller) inv.seller = seller[1];
+    return inv;
+  } catch (e) { return null; }
+}
+
+async function applyInvoiceQR(text) {
   const inv = parseInvoiceQR(text);
   invoiceData.number = inv.number || invoiceData.number;
   invoiceData.url = inv.url || invoiceData.url;
@@ -882,9 +897,28 @@ function applyInvoiceQR(text) {
     desc.value = (desc.value.trim() ? desc.value.trim() + " " : "") + "发票号：" + inv.number;
   }
   renderInvoiceInfo();
-  if (inv.amount != null || inv.number) toast("已识别发票，请核对后保存");
-  else if (inv.url) toast("已保存发票链接，金额请手动填写");
-  else toast("二维码已识别，但没读出发票信息，请手动填写");
+  if (inv.amount != null || inv.number) { toast("已识别发票，请核对后保存"); return; }
+  if (inv.url) {
+    toast("正在读取发票信息…");
+    const fetched = await tryFetchInvoice(inv.url);
+    if (fetched && (fetched.amount != null || fetched.number)) {
+      if (fetched.amount != null) $("amountInput").value = fetched.amount.toFixed(2);
+      if (fetched.date) $("dateInput").value = fetched.date;
+      if (fetched.number) {
+        invoiceData.number = fetched.number;
+        const desc2 = $("descInput");
+        if (desc2.value.indexOf(fetched.number) < 0)
+          desc2.value = (desc2.value.trim() ? desc2.value.trim() + " " : "") +
+            (fetched.seller ? fetched.seller + " " : "") + "发票号：" + fetched.number;
+      }
+      renderInvoiceInfo();
+      toast("已识别发票，请核对后保存");
+    } else {
+      toast("已保存发票链接，金额请手动填写");
+    }
+    return;
+  }
+  toast("二维码已识别，但没读出发票信息，请手动填写");
 }
 
 let scanStream = null, scanTimer = null;
