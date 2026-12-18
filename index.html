@@ -136,6 +136,13 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .view{display:none}
   .view.active{display:block}
+  .scan-btn{width:100%;border:2px dashed var(--teal);background:var(--teal-soft);color:var(--teal-dark);
+    border-radius:14px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:16px}
+  .invoice-info{display:none;background:var(--teal-soft);border-radius:12px;padding:12px 14px;
+    font-size:14px;margin-bottom:14px;word-break:break-all}
+  .invoice-info.show{display:block}
+  .invoice-info a{color:var(--teal-dark);font-weight:700}
+  #scanVideo{width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover}
   @media print{
     header,.tabs,.mode-banner,.no-print{display:none !important}
     body{background:#fff;padding:0}
@@ -172,6 +179,10 @@
   <section class="view active" id="viewEntry">
     <div class="card">
       <h2 id="formTitle">新增付款</h2>
+      <button type="button" class="scan-btn" id="scanBtn">📷 扫描发票二维码自动填写</button>
+      <input type="file" id="invoiceImageInput" accept="image/*" capture="environment" style="display:none">
+      <input type="file" id="invoiceFileInput" accept="application/pdf,image/*" style="display:none">
+      <div class="invoice-info" id="invoiceInfo"></div>
       <label class="field">
         <span class="lab">金额（元）</span>
         <span class="amount-wrap">
@@ -278,8 +289,23 @@
   </div>
 </div>
 
+<!-- 扫码弹窗 -->
+<div class="overlay" id="scanOverlay">
+  <div class="modal">
+    <h2>扫描发票二维码</h2>
+    <p>把发票左上角的二维码对准镜头，识别后自动填写金额、日期和发票号。</p>
+    <video id="scanVideo" playsinline muted></video>
+    <div class="err" id="scanErr"></div>
+    <div class="btn-row">
+      <button class="cancel-btn" id="scanCloseBtn">取消</button>
+      <button class="big-btn" id="scanPhotoBtn">拍照识别</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 "use strict";
 
@@ -477,6 +503,7 @@ let records = [];
 let selectedCategory = "材料";
 let editingId = null;
 let currentMonth = monthStr();
+let invoiceData = {number: "", url: "", fileUrl: ""};
 
 function employeeName() { return (localStorage.getItem(LS.name) || "").trim(); }
 
@@ -514,6 +541,8 @@ function resetForm() {
   $("dateInput").value = todayStr();
   $("methodInput").value = "";
   selectedCategory = "材料";
+  invoiceData = {number: "", url: "", fileUrl: ""};
+  renderInvoiceInfo();
   renderChips();
 }
 $("cancelEditBtn").onclick = resetForm;
@@ -531,18 +560,33 @@ $("saveBtn").onclick = async () => {
     category: selectedCategory,
     pay_date: $("dateInput").value || todayStr(),
     pay_method: $("methodInput").value || null,
-    device_id: deviceId()
+    device_id: deviceId(),
+    invoice_number: invoiceData.number || null,
+    invoice_url: invoiceData.url || null,
+    invoice_file_url: invoiceData.fileUrl || null
   };
   const btn = $("saveBtn");
   btn.disabled = true;
   try {
+    let updated, created;
+    try {
+      if (editingId) updated = await store.update(editingId, rec);
+      else created = await store.create(rec);
+    } catch (e1) {
+      // 数据库还没加发票字段时，去掉发票字段重试，并把发票号写进说明
+      if (!/invoice_|column|schema/i.test(e1.message || "")) throw e1;
+      const rec2 = Object.assign({}, rec);
+      delete rec2.invoice_number; delete rec2.invoice_url; delete rec2.invoice_file_url;
+      if (invoiceData.number && rec2.description.indexOf(invoiceData.number) < 0)
+        rec2.description += "（发票号：" + invoiceData.number + "）";
+      if (editingId) updated = await store.update(editingId, rec2);
+      else created = await store.create(rec2);
+    }
     if (editingId) {
-      const updated = await store.update(editingId, rec);
       const i = records.findIndex((r) => r.id === editingId);
       if (i >= 0 && updated) records[i] = updated;
       toast("已修改");
     } else {
-      const created = await store.create(rec);
       if (created) records.unshift(created);
       toast("已保存");
     }
@@ -572,6 +616,8 @@ function startEdit(id) {
   $("dateInput").value = r.pay_date || todayStr();
   $("methodInput").value = r.pay_method || "";
   selectedCategory = CATEGORIES.indexOf(r.category) >= 0 ? r.category : "其他";
+  invoiceData = {number: r.invoice_number || "", url: r.invoice_url || "", fileUrl: r.invoice_file_url || ""};
+  renderInvoiceInfo();
   renderChips();
   showView("Entry");
   window.scrollTo({top: 0, behavior: "smooth"});
@@ -620,16 +666,22 @@ function renderRecords() {
       '<div class="record-top"><div class="desc">' + esc(r.description) + '</div>' +
       '<div class="amt">' + fmt(r.amount) + "</div></div>" +
       '<div class="meta">' + esc(r.employee_name) + " · " + esc(r.category) + " · " +
-        esc(r.pay_date) + (r.pay_method ? " · " + esc(r.pay_method) : "") + "</div>" +
+        esc(r.pay_date) + (r.pay_method ? " · " + esc(r.pay_method) : "") +
+        (r.invoice_number ? " · 发票号 " + esc(r.invoice_number) : "") + "</div>" +
       '<div class="ops">' +
         '<button class="small-btn" data-edit="' + esc(r.id) + '">修改</button>' +
         '<button class="small-btn danger" data-del="' + esc(r.id) + '">删除重填</button>' +
+        ((r.invoice_file_url || r.invoice_url)
+          ? '<button class="small-btn" data-invoice="' + esc(r.invoice_file_url || r.invoice_url) + '">下载发票</button>' : "") +
       "</div></div>").join("");
   $("recordList").querySelectorAll("[data-edit]").forEach((b) => {
     b.onclick = () => startEdit(b.dataset.edit);
   });
   $("recordList").querySelectorAll("[data-del]").forEach((b) => {
     b.onclick = () => deleteRecord(b.dataset.del);
+  });
+  $("recordList").querySelectorAll("[data-invoice]").forEach((b) => {
+    b.onclick = () => window.open(b.dataset.invoice, "_blank");
   });
 }
 
@@ -662,12 +714,13 @@ $("csvBtn").onclick = () => {
   const rows = monthRecords().slice().sort((a, b) =>
     String(a.pay_date).localeCompare(String(b.pay_date)));
   const cell = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-  const lines = [["日期", "员工", "类别", "使用说明", "付款方式", "金额（元）"].map(cell).join(",")];
+  const lines = [["日期", "员工", "类别", "使用说明", "付款方式", "金额（元）", "发票号", "发票链接"].map(cell).join(",")];
   let total = 0;
   rows.forEach((r) => {
     total += Number(r.amount || 0);
     lines.push([r.pay_date, r.employee_name, r.category, r.description,
-      r.pay_method || "", Number(r.amount || 0).toFixed(2)].map(cell).join(","));
+      r.pay_method || "", Number(r.amount || 0).toFixed(2),
+      r.invoice_number || "", r.invoice_file_url || r.invoice_url || ""].map(cell).join(","));
   });
   lines.push(["", "", "", "合计", "", total.toFixed(2)].map(cell).join(","));
   lines.push(["", "", "", "合计大写：" + amountUpper(total), "", ""].map(cell).join(","));
@@ -757,6 +810,188 @@ async function loadRecords() {
     handleError(e, "加载失败");
   }
 }
+
+
+/* ---------------- 发票扫码 ---------------- */
+function renderInvoiceInfo() {
+  const box = $("invoiceInfo");
+  if (!invoiceData.number && !invoiceData.url && !invoiceData.fileUrl) {
+    box.className = "invoice-info"; box.innerHTML = ""; return;
+  }
+  let html = "";
+  if (invoiceData.number) html += "发票号：" + esc(invoiceData.number) + "<br>";
+  const dl = invoiceData.fileUrl || invoiceData.url;
+  if (dl) html += '<a href="' + esc(dl) + '" target="_blank" rel="noopener">下载 / 查看发票</a>　';
+  html += '<a href="#" id="attachInvoiceLink">' + (invoiceData.fileUrl ? "更换发票文件" : "上传发票文件(PDF/图片)") + "</a>";
+  box.innerHTML = html;
+  box.className = "invoice-info show";
+  $("attachInvoiceLink").onclick = (e) => { e.preventDefault(); $("invoiceFileInput").click(); };
+}
+
+function parseInvoiceQR(text) {
+  const out = {number: "", amount: null, date: "", url: ""};
+  if (!text) return out;
+  text = String(text).trim();
+  if (/^https?:\/\//i.test(text)) {
+    out.url = text;
+    try {
+      const u = new URL(text);
+      const q = u.searchParams;
+      const pick = (...keys) => { for (const k of keys) { const v = q.get(k); if (v) return v; } return ""; };
+      out.number = pick("invoiceNo","invoice_no","fphm","fpdm","number","no","invoiceNumber");
+      const amt = parseFloat(pick("amount","totalAmount","je","jshj","total","money"));
+      if (!isNaN(amt) && amt > 0) out.amount = amt;
+      const d = pick("date","kprq","invoiceDate","createTime");
+      const m = d.match(/(\d{4})[-/]?(\d{2})[-/]?(\d{2})/);
+      if (m) out.date = m[1] + "-" + m[2] + "-" + m[3];
+    } catch (e) { /* 忽略 */ }
+  }
+  // 增值税发票二维码：01,10,发票代码,发票号码,金额,开票日期,校验码,...
+  const parts = text.split(",");
+  if (parts.length >= 6 && /^\d{2}$/.test(parts[0]) && /^\d+$/.test(parts[2])) {
+    out.number = parts[3] || out.number;
+    const amt = parseFloat(parts[4]);
+    if (!isNaN(amt) && amt > 0) out.amount = amt;
+    const m = String(parts[5]).match(/(\d{4})(\d{2})(\d{2})/);
+    if (m) out.date = m[1] + "-" + m[2] + "-" + m[3];
+  }
+  // 数电票：20位发票号码
+  if (!out.number) {
+    const m20 = text.match(/\b(\d{20})\b/);
+    if (m20) out.number = m20[1];
+  }
+  if (out.amount == null) {
+    const ma = text.match(/(?:金额|价税合计|合计)[：:\s]*¥?\s*([\d,]+\.\d{2})/);
+    if (ma) out.amount = parseFloat(ma[1].replace(/,/g, ""));
+  }
+  if (!out.date) {
+    const md = text.match(/(\d{4})[-年](\d{1,2})[-月](\d{1,2})/);
+    if (md) out.date = md[1] + "-" + String(md[2]).padStart(2,"0") + "-" + String(md[3]).padStart(2,"0");
+  }
+  return out;
+}
+
+function applyInvoiceQR(text) {
+  const inv = parseInvoiceQR(text);
+  invoiceData.number = inv.number || invoiceData.number;
+  invoiceData.url = inv.url || invoiceData.url;
+  if (inv.amount != null) $("amountInput").value = inv.amount.toFixed(2);
+  if (inv.date) $("dateInput").value = inv.date;
+  const desc = $("descInput");
+  if (inv.number && desc.value.indexOf(inv.number) < 0) {
+    desc.value = (desc.value.trim() ? desc.value.trim() + " " : "") + "发票号：" + inv.number;
+  }
+  renderInvoiceInfo();
+  if (inv.amount != null || inv.number) toast("已识别发票，请核对后保存");
+  else if (inv.url) toast("已保存发票链接，金额请手动填写");
+  else toast("二维码已识别，但没读出发票信息，请手动填写");
+}
+
+let scanStream = null, scanTimer = null;
+async function startScan() {
+  $("scanErr").textContent = "";
+  $("scanOverlay").classList.add("show");
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: "environment"}, audio: false});
+    const video = $("scanVideo");
+    video.srcObject = scanStream;
+    await video.play();
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", {willReadFrequently: true});
+    let detector = null;
+    if ("BarcodeDetector" in window) {
+      try { detector = new BarcodeDetector({formats: ["qr_code"]}); } catch (e) { detector = null; }
+    }
+    const tick = async () => {
+      if (!scanStream) return;
+      try {
+        if (detector) {
+          const codes = await detector.detect(video);
+          if (codes && codes.length) { stopScan(); applyInvoiceQR(codes[0].rawValue); return; }
+        } else if (window.jsQR && video.videoWidth) {
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height);
+          if (code && code.data) { stopScan(); applyInvoiceQR(code.data); return; }
+        }
+      } catch (e) { /* 继续扫 */ }
+      scanTimer = setTimeout(tick, 250);
+    };
+    tick();
+  } catch (e) {
+    $("scanErr").textContent = "打不开相机，请点“拍照识别”用照片识别，或检查相机权限。";
+  }
+}
+function stopScan() {
+  clearTimeout(scanTimer);
+  if (scanStream) { scanStream.getTracks().forEach((t) => t.stop()); scanStream = null; }
+  $("scanOverlay").classList.remove("show");
+}
+$("scanBtn").onclick = startScan;
+$("scanCloseBtn").onclick = stopScan;
+$("scanPhotoBtn").onclick = () => { stopScan(); $("invoiceImageInput").click(); };
+
+$("invoiceImageInput").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const bmp = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext("2d", {willReadFrequently: true});
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    let text = "";
+    if ("BarcodeDetector" in window) {
+      try {
+        const codes = await new BarcodeDetector({formats: ["qr_code"]}).detect(canvas);
+        if (codes && codes.length) text = codes[0].rawValue;
+      } catch (err) { /* 用 jsQR 兜底 */ }
+    }
+    if (!text && window.jsQR) {
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height);
+      if (code) text = code.data;
+    }
+    if (text) applyInvoiceQR(text);
+    else toast("没识别到二维码，请对准发票左上角二维码重拍");
+  } catch (err) {
+    toast("图片识别失败，请重试");
+  }
+};
+
+/* 上传发票文件到云端，之后可下载 */
+$("invoiceFileInput").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!cloudMode) { toast("本地模式不能上传发票文件"); return; }
+  if (file.size > 10 * 1024 * 1024) { toast("文件太大（超过10MB）"); return; }
+  toast("正在上传发票…");
+  try {
+    const ext = (file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "") || "pdf";
+    const path = todayStr().slice(0, 7) + "/" + uuid() + "." + ext;
+    const res = await fetch(
+      CONFIG.SUPABASE_URL.replace(/\/+$/, "") + "/storage/v1/object/invoices/" + path,
+      {method: "POST",
+       headers: {"apikey": CONFIG.SUPABASE_ANON_KEY,
+                 "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY,
+                 "x-app-pin": localStorage.getItem(LS.pin) || "",
+                 "Content-Type": file.type || "application/octet-stream"},
+       body: file});
+    if (!res.ok) throw new Error("上传失败（" + res.status + "），云端发票存储可能还没开通");
+    invoiceData.fileUrl = CONFIG.SUPABASE_URL.replace(/\/+$/, "") +
+      "/storage/v1/object/public/invoices/" + path;
+    renderInvoiceInfo();
+    toast("发票已上传，保存记录后可下载");
+  } catch (err) {
+    toast(err.message || "上传失败，请重试");
+  }
+};
 
 function init() {
   refreshGreeting();
