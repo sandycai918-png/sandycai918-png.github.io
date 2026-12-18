@@ -1,5 +1,5 @@
 {
-  "background_color": "#0f766e",
+  "background_color": "#003c84",
   "description": "公司付款记录与月度报销凭证",
   "display": "standalone",
   "icons": [
@@ -10,7 +10,7 @@
       "purpose": "any"
     },
     {
-      "src": "icon.svg",
+      "src": "icon-maskable.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
@@ -22,5 +22,5 @@
   "scope": ".",
   "short_name": "付款记录",
   "start_url": ".",
-  "theme_color": "#0f766e"
+  "theme_color": "#003c84"
 }
