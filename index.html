@@ -309,7 +309,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js"></script>
 <script>
 "use strict";
 
@@ -1041,13 +1041,22 @@ $("invoiceOcrInput").onchange = async (e) => {
   if (!window.Tesseract) { toast("识别组件加载失败，请检查网络后重试"); return; }
   toast("正在识别发票文字，稍等几秒…");
   try {
-    const result = await Tesseract.recognize(file, "chi_sim+eng");
+    const result = await Tesseract.recognize(file, "chi_sim+eng", {
+      langPath: "https://unpkg.com/@tesseract.js-data/chi_sim/4.0.0_best_int",
+      gzip: true
+    });
     const text = (result && result.data && result.data.text) || "";
     const inv = parseInvoiceQR(text.replace(/\s+/g, " "));
     // OCR 专用补充解析
     if (inv.amount == null) {
       const m = text.match(/(?:合计金额|价税合计|总金额|金额)[^\d]{0,10}([\d,]+\.\d{2})/);
       if (m) inv.amount = parseFloat(m[1].replace(/,/g, ""));
+    }
+    if (inv.amount == null) {
+      // 兜底：发票上最大的带小数金额通常是价税合计
+      const nums = (text.match(/\d[\d,]*\.\d{2}/g) || [])
+        .map((x) => parseFloat(x.replace(/,/g, ""))).filter((x) => x > 0 && x < 10000000);
+      if (nums.length) inv.amount = Math.max.apply(null, nums);
     }
     if (!inv.number) {
       const m = text.replace(/[\s-]/g, "").match(/(\d{20})/);
