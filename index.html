@@ -290,8 +290,8 @@
    未填写（保持占位符）时自动进入本地模式，记录存本机。
    ============================================================ */
 const CONFIG = {
-  SUPABASE_URL: "__SUPABASE_URL__",          // 例如 https://xxxx.supabase.co
-  SUPABASE_ANON_KEY: "__SUPABASE_ANON_KEY__", // Supabase 项目的 anon public key
+  SUPABASE_URL: "https://tuspyjefaqloxhiznezw.supabase.co",          // 例如 https://xxxx.supabase.co
+  SUPABASE_ANON_KEY: "sb_publishable_aI0nVV6Z_0Cj2dykFZZ6Tg_6xTw5fez", // Supabase 项目的 anon public key
   APP_PIN_HEADER: "x-app-pin",               // 公司口令请求头名称（与数据库 policy 一致）
   TABLE: "payment_records"
 };
@@ -420,9 +420,9 @@ const CloudStore = {
   headers(extra) {
     const h = {
       "apikey": CONFIG.SUPABASE_ANON_KEY,
-      "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY,
       "Content-Type": "application/json"
     };
+    if (CONFIG.SUPABASE_ANON_KEY.indexOf("eyJ") === 0) h["Authorization"] = "Bearer " + CONFIG.SUPABASE_ANON_KEY;
     h[CONFIG.APP_PIN_HEADER] = localStorage.getItem(LS.pin) || "";
     return Object.assign(h, extra || {});
   },
