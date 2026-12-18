@@ -77,9 +77,10 @@
   }
   .chip.active{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
   div.more{margin-bottom:14px;border-top:1px dashed var(--line);padding-top:14px}
-  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .two-col label.field{min-width:0}
-  .two-col input,.two-col select{min-width:0;padding:13px 8px;font-size:15px}
+  .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .two-col label.field{min-width:0;overflow:hidden}
+  .two-col input,.two-col select{width:100%;max-width:100%;min-width:0;padding:13px 6px;font-size:14px}
+  input[type="date"]{-webkit-appearance:none;appearance:none;text-align:left}
   .big-btn{
     width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;
     background:var(--teal);color:#fff;cursor:pointer;
