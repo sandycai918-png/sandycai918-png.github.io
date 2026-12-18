@@ -76,8 +76,7 @@
     padding:9px 18px;font-size:15px;cursor:pointer;color:var(--ink);
   }
   .chip.active{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
-  details.more{margin-bottom:14px;border-top:1px dashed var(--line);padding-top:12px}
-  details.more summary{cursor:pointer;color:var(--teal-dark);font-size:14px;font-weight:600;padding:4px 0 10px}
+  div.more{margin-bottom:14px;border-top:1px dashed var(--line);padding-top:14px}
   .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .big-btn{
     width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;
@@ -188,8 +187,7 @@
         <span class="lab" style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600">类别</span>
         <div class="chips" id="categoryChips"></div>
       </div>
-      <details class="more" id="moreOptions">
-        <summary>更多选项（日期、付款方式）</summary>
+      <div class="more">
         <div class="two-col">
           <label class="field">
             <span class="lab">付款日期</span>
@@ -207,7 +205,7 @@
             </select>
           </label>
         </div>
-      </details>
+      </div>
       <div class="btn-row">
         <button class="cancel-btn" id="cancelEditBtn" style="display:none">取消修改</button>
         <button class="big-btn" id="saveBtn">保存</button>
@@ -575,7 +573,6 @@ function startEdit(id) {
   $("methodInput").value = r.pay_method || "";
   selectedCategory = CATEGORIES.indexOf(r.category) >= 0 ? r.category : "其他";
   renderChips();
-  if (r.pay_date !== todayStr() || r.pay_method) $("moreOptions").open = true;
   showView("Entry");
   window.scrollTo({top: 0, behavior: "smooth"});
 }
