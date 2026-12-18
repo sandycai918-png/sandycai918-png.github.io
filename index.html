@@ -180,7 +180,9 @@
     <div class="card">
       <h2 id="formTitle">新增付款</h2>
       <button type="button" class="scan-btn" id="scanBtn">📷 扫描发票二维码自动填写</button>
+      <button type="button" class="scan-btn" id="ocrBtn" style="margin-top:-6px">🧾 拍照识别发票（金额/发票号）</button>
       <input type="file" id="invoiceImageInput" accept="image/*" capture="environment" style="display:none">
+      <input type="file" id="invoiceOcrInput" accept="image/*" style="display:none">
       <input type="file" id="invoiceFileInput" accept="application/pdf,image/*" style="display:none">
       <div class="invoice-info" id="invoiceInfo"></div>
       <label class="field">
@@ -306,6 +308,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 "use strict";
 
@@ -1024,6 +1027,49 @@ $("invoiceFileInput").onchange = async (e) => {
     toast("发票已上传，保存记录后可下载");
   } catch (err) {
     toast(err.message || "上传失败，请重试");
+  }
+};
+
+
+/* 拍照 OCR 识别发票文字（二维码只有链接时用） */
+$("ocrBtn").onclick = () => $("invoiceOcrInput").click();
+$("invoiceOcrInput").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!window.Tesseract) { toast("识别组件加载失败，请检查网络后重试"); return; }
+  toast("正在识别发票文字，稍等几秒…");
+  try {
+    const result = await Tesseract.recognize(file, "chi_sim+eng");
+    const text = (result && result.data && result.data.text) || "";
+    const inv = parseInvoiceQR(text.replace(/\s+/g, " "));
+    // OCR 专用补充解析
+    if (inv.amount == null) {
+      const m = text.match(/(?:合计金额|价税合计|总金额|金额)[^\d]{0,10}([\d,]+\.\d{2})/);
+      if (m) inv.amount = parseFloat(m[1].replace(/,/g, ""));
+    }
+    if (!inv.number) {
+      const m = text.replace(/[\s-]/g, "").match(/(\d{20})/);
+      if (m) inv.number = m[1];
+    }
+    if (!inv.date) {
+      const m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+      if (m) inv.date = m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0");
+    }
+    const sellerM = text.match(/销方名称[：:\s]*([^\n]{2,40})/);
+    if (sellerM) inv.seller = sellerM[1].trim();
+    if (inv.amount != null) $("amountInput").value = inv.amount.toFixed(2);
+    if (inv.date) $("dateInput").value = inv.date;
+    if (inv.number) invoiceData.number = inv.number;
+    const desc = $("descInput");
+    const parts = [];
+    if (inv.seller && desc.value.indexOf(inv.seller) < 0) parts.push(inv.seller);
+    if (inv.number && desc.value.indexOf(inv.number) < 0) parts.push("发票号：" + inv.number);
+    if (parts.length) desc.value = (desc.value.trim() ? desc.value.trim() + " " : "") + parts.join(" ");
+    renderInvoiceInfo();
+    toast(inv.amount != null || inv.number ? "已识别发票，请核对后保存" : "没识别出发票信息，请拍清楚整张发票重试");
+  } catch (err) {
+    toast("识别失败，请重试或手动填写");
   }
 };
 
