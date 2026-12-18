@@ -263,11 +263,23 @@
       </div>
     </div>
     <div class="btn-row no-print">
+      <button class="cancel-btn" id="previewBtn">预览</button>
       <button class="cancel-btn" id="printBtn">打印</button>
       <button class="big-btn" id="csvBtn">导出 CSV</button>
     </div>
   </section>
 </main>
+
+<!-- 报销凭证预览 -->
+<div class="overlay" id="previewOverlay">
+  <div class="modal" style="max-width:720px;width:94vw;max-height:92vh;overflow:auto">
+    <div id="previewContent"></div>
+    <div class="btn-row no-print" style="margin-top:16px">
+      <button class="cancel-btn" id="previewCloseBtn">关闭</button>
+      <button class="big-btn" id="previewPrintBtn">打印</button>
+    </div>
+  </div>
+</div>
 
 <!-- 姓名弹窗 -->
 <div class="overlay" id="nameOverlay">
@@ -761,6 +773,50 @@ $("csvBtn").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 $("printBtn").onclick = () => window.print();
+$("previewCloseBtn").onclick = () => $("previewOverlay").classList.remove("show");
+$("previewPrintBtn").onclick = () => window.print();
+$("previewBtn").onclick = () => {
+  const rows = monthRecords().slice().sort((a, b) =>
+    String(a.pay_date).localeCompare(String(b.pay_date)));
+  const byEmp = {}, byCat = {};
+  let total = 0;
+  rows.forEach((r) => {
+    total += Number(r.amount || 0);
+    const n = r.employee_name || "（未填姓名）";
+    byEmp[n] = byEmp[n] || {count: 0, amount: 0};
+    byEmp[n].count++; byEmp[n].amount += Number(r.amount || 0);
+    byCat[r.category || "其他"] = (byCat[r.category || "其他"] || 0) + Number(r.amount || 0);
+  });
+  const parts = currentMonth.split("-");
+  let html = "<h2 style='text-align:center'>" + parts[0] + " 年 " + Number(parts[1]) + " 月报销凭证</h2>";
+  html += "<p style='text-align:center;color:var(--muted)'>苏州提多精密机械科技有限公司</p>";
+  html += "<h3>员工汇总</h3><table class='voucher'><thead><tr><th>员工</th><th class='num'>笔数</th><th class='num'>金额（元）</th></tr></thead><tbody>";
+  Object.keys(byEmp).sort().forEach((n) => {
+    html += "<tr><td>" + esc(n) + "</td><td class='num'>" + byEmp[n].count +
+      "</td><td class='num'>" + byEmp[n].amount.toFixed(2) + "</td></tr>";
+  });
+  html += "<tr class='total'><td>合计</td><td class='num'>" + rows.length +
+    "</td><td class='num'>" + total.toFixed(2) + "</td></tr></tbody></table>";
+  html += "<div class='upper'>合计大写：<b>" + amountUpper(total) + "</b></div>";
+  html += "<h3>按类别</h3><p>" + (Object.keys(byCat).length
+    ? Object.keys(byCat).map((c) => esc(c) + " ¥" + byCat[c].toFixed(2)).join("　｜　")
+    : "无") + "</p>";
+  html += "<h3>明细（" + rows.length + " 笔）</h3>";
+  if (!rows.length) html += "<p style='color:var(--muted)'>这个月还没有付款记录</p>";
+  rows.forEach((r) => {
+    const inv = r.invoice_file_url || r.invoice_url;
+    html += "<div style='border-bottom:1px solid var(--border);padding:8px 0'>" +
+      esc(r.pay_date || "") + "　" + esc(r.employee_name || "") + "　" + esc(r.category || "") +
+      "　<b>¥" + Number(r.amount || 0).toFixed(2) + "</b><br>" + esc(r.description || "") +
+      (r.pay_method ? "　（" + esc(r.pay_method) + "）" : "") +
+      (r.invoice_number ? "<br>发票号：" + esc(r.invoice_number) : "") +
+      (inv ? "　<a href='" + esc(inv) + "' target='_blank'>下载发票</a>" : "") + "</div>";
+  });
+  html += "<div class='sign-row'><div>经办人签字<div class='line'></div></div>" +
+          "<div>审批人签字<div class='line'></div></div></div>";
+  $("previewContent").innerHTML = html;
+  $("previewOverlay").classList.add("show");
+};
 
 /* ---------------- 月份切换（两处同步） ---------------- */
 function setMonth(m) {
