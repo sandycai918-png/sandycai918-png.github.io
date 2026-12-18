@@ -1048,37 +1048,43 @@ $("invoiceOcrInput").onchange = async (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
   if (!file) return;
-  if (!window.Tesseract) { toast("识别组件加载失败，请检查网络后重试"); return; }
-  toast("正在识别发票文字，稍等几秒…");
+  toast("正在识别发票…");
   try {
-    const ocrBase = "https://tuspyjefaqloxhiznezw.supabase.co/storage/v1/object/public/invoices/ocr";
-    const workerCode = await (await fetch(ocrBase + "/worker.min.js")).text();
-    const workerUrl = URL.createObjectURL(new Blob([workerCode], {type: "application/javascript"}));
-    const recognizePromise = Tesseract.recognize(file, "chi_sim+eng", {
-      workerPath: workerUrl,
-      corePath: ocrBase,
-      langPath: ocrBase,
-      gzip: true,
-      logger: (m) => {
-        if (m.status === "recognizing text")
-          toast("正在识别发票 " + Math.round((m.progress || 0) * 100) + "%");
-        else if (m.status && m.status.indexOf("loading") >= 0)
-          toast("正在下载识别组件，稍等…");
-      }
-    });
-    const result = await Promise.race([
-      recognizePromise,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 90000))
-    ]);
-    const text = (result && result.data && result.data.text) || "";
+    let text = "";
+    // 云端 OCR（识别快且准）
+    try {
+      const fd = new FormData();
+      fd.append("apikey", "helloworld");
+      fd.append("file", file);
+      fd.append("language", "chs");
+      fd.append("OCREngine", "2");
+      fd.append("scale", "true");
+      const res = await fetch("https://api.ocr.space/parse/image", {method: "POST", body: fd});
+      const data = await res.json();
+      if (data && data.ParsedResults && data.ParsedResults[0])
+        text = data.ParsedResults[0].ParsedText || "";
+    } catch (err) { /* 走本地识别兜底 */ }
+    if (!text && window.Tesseract) {
+      const ocrBase = "https://tuspyjefaqloxhiznezw.supabase.co/storage/v1/object/public/invoices/ocr";
+      const workerCode = await (await fetch(ocrBase + "/worker.min.js")).text();
+      const workerUrl = URL.createObjectURL(new Blob([workerCode], {type: "application/javascript"}));
+      const result = await Promise.race([
+        Tesseract.recognize(file, "chi_sim+eng", {
+          workerPath: workerUrl, corePath: ocrBase, langPath: ocrBase, gzip: true,
+          logger: (m) => { if (m.status === "recognizing text")
+            toast("正在识别发票 " + Math.round((m.progress || 0) * 100) + "%"); }
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 90000))
+      ]);
+      text = (result && result.data && result.data.text) || "";
+    }
+    if (!text) throw new Error("empty");
     const inv = parseInvoiceQR(text.replace(/\s+/g, " "));
-    // OCR 专用补充解析
     if (inv.amount == null) {
-      const m = text.match(/(?:合计金额|价税合计|总金额|金额)[^\d]{0,10}([\d,]+\.\d{2})/);
+      const m = text.match(/(?:价税合计|合计金额|总金额)[^\d]{0,20}([\d,]+\.\d{2})/);
       if (m) inv.amount = parseFloat(m[1].replace(/,/g, ""));
     }
     if (inv.amount == null) {
-      // 兜底：发票上最大的带小数金额通常是价税合计
       const nums = (text.match(/\d[\d,]*\.\d{2}/g) || [])
         .map((x) => parseFloat(x.replace(/,/g, ""))).filter((x) => x > 0 && x < 10000000);
       if (nums.length) inv.amount = Math.max.apply(null, nums);
@@ -1091,7 +1097,8 @@ $("invoiceOcrInput").onchange = async (e) => {
       const m = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
       if (m) inv.date = m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0");
     }
-    const sellerM = text.match(/销方名称[：:\s]*([^\n]{2,40})/);
+    const sellerM = text.match(/销方名称[：:\s]*([^\n]{2,40})/) ||
+                    text.match(/销售方信息[\s\S]{0,30}?名称[：:\s]*([^\n]{2,40})/);
     if (sellerM) inv.seller = sellerM[1].replace(/\s+/g, "").trim();
     if (inv.amount != null) $("amountInput").value = inv.amount.toFixed(2);
     if (inv.date) $("dateInput").value = inv.date;
@@ -1104,9 +1111,7 @@ $("invoiceOcrInput").onchange = async (e) => {
     renderInvoiceInfo();
     toast(inv.amount != null || inv.number ? "已识别发票，请核对后保存" : "没识别出发票信息，请拍清楚整张发票重试");
   } catch (err) {
-    toast(err && err.message === "timeout"
-      ? "识别超时，网络太慢，请换个网络重试或手动填写"
-      : "识别失败，请重试或手动填写");
+    toast("识别失败，请重试或手动填写");
   }
 };
 
