@@ -508,6 +508,7 @@ let selectedCategory = "材料";
 let editingId = null;
 let currentMonth = monthStr();
 let invoiceData = {number: "", url: "", fileUrl: ""};
+let pendingInvoiceFile = null; // 拍/选的发票文件，点保存时自动上传
 
 function employeeName() { return (localStorage.getItem(LS.name) || "").trim(); }
 
@@ -546,6 +547,7 @@ function resetForm() {
   $("methodInput").value = "";
   selectedCategory = "材料";
   invoiceData = {number: "", url: "", fileUrl: ""};
+  pendingInvoiceFile = null;
   renderInvoiceInfo();
   renderChips();
 }
@@ -572,6 +574,24 @@ $("saveBtn").onclick = async () => {
   const btn = $("saveBtn");
   btn.disabled = true;
   try {
+    if (pendingInvoiceFile && !invoiceData.fileUrl && cloudMode) {
+      toast("正在上传发票文件…");
+      const ext = (pendingInvoiceFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = todayStr().slice(0, 7) + "/" + uuid() + "." + ext;
+      const up = await fetch(
+        CONFIG.SUPABASE_URL.replace(/\/+$/, "") + "/storage/v1/object/invoices/" + path,
+        {method: "POST",
+         headers: {"apikey": CONFIG.SUPABASE_ANON_KEY,
+                   "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY,
+                   "x-app-pin": localStorage.getItem(LS.pin) || "",
+                   "Content-Type": pendingInvoiceFile.type || "application/octet-stream"},
+         body: pendingInvoiceFile});
+      if (!up.ok) throw new Error("发票文件上传失败，请重试保存");
+      invoiceData.fileUrl = CONFIG.SUPABASE_URL.replace(/\/+$/, "") +
+        "/storage/v1/object/public/invoices/" + path;
+      rec.invoice_file_url = invoiceData.fileUrl;
+      pendingInvoiceFile = null;
+    }
     let updated, created;
     try {
       if (editingId) updated = await store.update(editingId, rec);
@@ -834,6 +854,7 @@ function renderInvoiceInfo() {
   $("clearInvoiceLink").onclick = (e) => {
     e.preventDefault();
     invoiceData = {number: "", url: "", fileUrl: ""};
+    pendingInvoiceFile = null;
     $("amountInput").value = "";
     $("descInput").value = "";
     $("dateInput").value = todayStr();
@@ -1049,6 +1070,7 @@ $("invoiceOcrInput").onchange = async (e) => {
   e.target.value = "";
   if (!file) return;
   toast("正在识别发票…");
+  pendingInvoiceFile = file;
   try {
     // 照片里拍到二维码的，直接用二维码内容（最准最快）
     if (!/\.pdf$/i.test(file.name || "") && file.type !== "application/pdf") {
@@ -1092,7 +1114,7 @@ $("invoiceOcrInput").onchange = async (e) => {
       canvas.height = Math.round(bmp.height * scale);
       canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-      if (blob) uploadFile = new File([blob], "invoice.jpg", {type: "image/jpeg"});
+      if (blob) { uploadFile = new File([blob], "invoice.jpg", {type: "image/jpeg"}); pendingInvoiceFile = uploadFile; }
     } catch (err) { /* 用原图 */ }
     // 云端 OCR（识别快且准）
     try {
@@ -1152,23 +1174,7 @@ $("invoiceOcrInput").onchange = async (e) => {
     if (inv.number && desc.value.indexOf(inv.number) < 0) parts.push("发票号：" + inv.number);
     if (parts.length) desc.value = (desc.value.trim() ? desc.value.trim() + " " : "") + parts.join(" ");
     renderInvoiceInfo();
-    toast(inv.amount != null || inv.number ? "已识别发票，请核对后保存" : "没识别出发票信息，请拍清楚整张发票重试");
-    if ((inv.amount != null || inv.number) && isPdf) {
-      try {
-        const path = todayStr().slice(0,7) + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
-        const up = await fetch(CONFIG.SUPABASE_URL + "/storage/v1/object/invoices/" + path, {
-          method: "POST",
-          headers: {"apikey": CONFIG.SUPABASE_ANON_KEY, "Authorization": "Bearer " + CONFIG.SUPABASE_ANON_KEY,
-                    "x-app-pin": localStorage.getItem(LS.pin) || "", "Content-Type": "application/pdf"},
-          body: file
-        });
-        if (up.ok) {
-          invoiceData.fileUrl = CONFIG.SUPABASE_URL + "/storage/v1/object/public/invoices/" + path;
-          renderInvoiceInfo();
-          toast("已识别，发票PDF已保存，请核对后保存记录");
-        }
-      } catch (err) { /* 保存失败不影响填写 */ }
-    }
+    toast(inv.amount != null || inv.number ? "已识别发票，点保存会自动上传发票文件" : "没识别出发票信息，请拍清楚整张发票重试");
   } catch (err) {
     toast("识别失败，请重试或手动填写");
   }
