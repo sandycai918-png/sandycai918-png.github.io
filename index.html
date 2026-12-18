@@ -164,6 +164,7 @@
     </div>
     <div class="head-actions">
       <button class="ghost-btn" id="pinBtn" style="display:none">公司口令</button>
+      <button class="ghost-btn" id="refreshBtn">刷新</button>
       <button class="ghost-btn" id="changeNameBtn">更换姓名</button>
     </div>
   </div>
@@ -783,6 +784,17 @@ function openNameModal() {
   $("nameOverlay").classList.add("show");
   setTimeout(() => $("nameInput").focus(), 50);
 }
+$("refreshBtn").onclick = async () => {
+  toast("正在刷新…");
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    }
+  } catch (e) {}
+  await loadRecords();
+  toast("已刷新");
+};
 $("changeNameBtn").onclick = openNameModal;
 $("nameSaveBtn").onclick = () => {
   const name = $("nameInput").value.trim();
