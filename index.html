@@ -183,7 +183,7 @@
     <div class="card">
       <h2 id="formTitle">新增付款</h2>
       <button type="button" class="scan-btn" id="scanBtn">📷 扫描发票二维码自动填写</button>
-      <button type="button" class="scan-btn" id="ocrBtn" style="margin-top:-6px">🧾 拍照识别发票（金额/发票号）</button>
+      <button type="button" class="scan-btn" id="ocrBtn" style="margin-top:-6px">🧾 拍发票照片识别金额</button>
       <input type="file" id="invoiceImageInput" accept="image/*" capture="environment" style="display:none">
       <input type="file" id="invoiceOcrInput" accept="image/*" style="display:none">
       <input type="file" id="invoiceFileInput" accept="application/pdf,image/*" style="display:none">
@@ -301,10 +301,8 @@
     <p>把发票左上角的二维码对准镜头，识别后自动填写金额、日期和发票号。</p>
     <video id="scanVideo" playsinline muted></video>
     <div class="err" id="scanErr"></div>
-    <div class="btn-row">
-      <button class="cancel-btn" id="scanCloseBtn">取消</button>
-      <button class="big-btn" id="scanPhotoBtn">拍照识别</button>
-    </div>
+    <button class="cancel-btn" id="scanCloseBtn" style="width:100%">取消</button>
+    <p style="margin:12px 0 0">扫不出来？关掉后用“拍发票照片识别金额”。</p>
   </div>
 </div>
 
@@ -971,7 +969,7 @@ function stopScan() {
 }
 $("scanBtn").onclick = startScan;
 $("scanCloseBtn").onclick = stopScan;
-$("scanPhotoBtn").onclick = () => { stopScan(); $("invoiceImageInput").click(); };
+
 
 $("invoiceImageInput").onchange = async (e) => {
   const file = e.target.files && e.target.files[0];
