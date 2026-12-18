@@ -809,7 +809,7 @@ $("previewBtn").onclick = () => {
       esc(r.pay_date || "") + "　" + esc(r.employee_name || "") + "　" + esc(r.category || "") +
       "　<b>¥" + Number(r.amount || 0).toFixed(2) + "</b><br>" + esc(r.description || "") +
       (r.pay_method ? "　（" + esc(r.pay_method) + "）" : "") +
-      (r.invoice_number ? "<br>发票号：" + esc(r.invoice_number) : "") +
+      (r.invoice_number && (r.description||"").indexOf(r.invoice_number) < 0 ? "<br>发票号：" + esc(r.invoice_number) : "") +
       (inv ? "　<a href='" + esc(inv) + "' target='_blank'>下载发票</a>" : "") + "</div>";
   });
   html += "<div class='sign-row'><div>经办人签字<div class='line'></div></div>" +
