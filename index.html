@@ -309,7 +309,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js"></script>
+<script src="https://tuspyjefaqloxhiznezw.supabase.co/storage/v1/object/public/invoices/ocr/tesseract.min.js"></script>
 <script>
 "use strict";
 
@@ -1051,10 +1051,13 @@ $("invoiceOcrInput").onchange = async (e) => {
   if (!window.Tesseract) { toast("识别组件加载失败，请检查网络后重试"); return; }
   toast("正在识别发票文字，稍等几秒…");
   try {
+    const ocrBase = "https://tuspyjefaqloxhiznezw.supabase.co/storage/v1/object/public/invoices/ocr";
+    const workerCode = await (await fetch(ocrBase + "/worker.min.js")).text();
+    const workerUrl = URL.createObjectURL(new Blob([workerCode], {type: "application/javascript"}));
     const recognizePromise = Tesseract.recognize(file, "chi_sim+eng", {
-      workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/worker.min.js",
-      corePath: "https://unpkg.com/tesseract.js-core@5.0.0",
-      langPath: "https://unpkg.com/@tesseract.js-data/chi_sim/4.0.0_best_int",
+      workerPath: workerUrl,
+      corePath: ocrBase,
+      langPath: ocrBase,
       gzip: true,
       logger: (m) => {
         if (m.status === "recognizing text")
