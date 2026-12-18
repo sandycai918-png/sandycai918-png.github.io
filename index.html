@@ -1050,6 +1050,36 @@ $("invoiceOcrInput").onchange = async (e) => {
   if (!file) return;
   toast("正在识别发票…");
   try {
+    // 照片里拍到二维码的，直接用二维码内容（最准最快）
+    if (!/\.pdf$/i.test(file.name || "") && file.type !== "application/pdf") {
+      try {
+        const bmp0 = await createImageBitmap(file);
+        const c0 = document.createElement("canvas");
+        const sc0 = Math.min(1, 2000 / Math.max(bmp0.width, bmp0.height));
+        c0.width = Math.round(bmp0.width * sc0);
+        c0.height = Math.round(bmp0.height * sc0);
+        const ctx0 = c0.getContext("2d", {willReadFrequently: true});
+        ctx0.drawImage(bmp0, 0, 0, c0.width, c0.height);
+        let qrText = "";
+        if ("BarcodeDetector" in window) {
+          try {
+            const codes = await new BarcodeDetector({formats: ["qr_code"]}).detect(c0);
+            if (codes && codes.length) qrText = codes[0].rawValue;
+          } catch (err) {}
+        }
+        if (!qrText && window.jsQR) {
+          const img0 = ctx0.getImageData(0, 0, c0.width, c0.height);
+          const code0 = jsQR(img0.data, img0.width, img0.height);
+          if (code0) qrText = code0.data;
+        }
+        if (qrText) {
+          const qrInv = parseInvoiceQR(qrText);
+          if (qrInv.amount != null) { applyInvoiceQR(qrText); return; }
+          if (qrInv.url) invoiceData.url = qrInv.url; // 只有链接的，继续拍照识别金额
+          if (qrInv.number) invoiceData.number = qrInv.number;
+        }
+      } catch (err) { /* 继续文字识别 */ }
+    }
     let text = "";
     // 先压缩图片（手机照片太大/HEIC 会被识别服务拒绝）
     let uploadFile = file;
