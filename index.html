@@ -1092,7 +1092,7 @@ $("invoiceOcrInput").onchange = async (e) => {
       if (m) inv.date = m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0");
     }
     const sellerM = text.match(/销方名称[：:\s]*([^\n]{2,40})/);
-    if (sellerM) inv.seller = sellerM[1].trim();
+    if (sellerM) inv.seller = sellerM[1].replace(/\s+/g, "").trim();
     if (inv.amount != null) $("amountInput").value = inv.amount.toFixed(2);
     if (inv.date) $("dateInput").value = inv.date;
     if (inv.number) invoiceData.number = inv.number;
