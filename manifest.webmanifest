@@ -1,0 +1,26 @@
+{
+  "background_color": "#0f766e",
+  "description": "公司付款记录与月度报销凭证",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "lang": "zh-CN",
+  "name": "付款记录",
+  "orientation": "portrait",
+  "scope": ".",
+  "short_name": "付款记录",
+  "start_url": ".",
+  "theme_color": "#0f766e"
+}
