@@ -1051,11 +1051,23 @@ $("invoiceOcrInput").onchange = async (e) => {
   toast("正在识别发票…");
   try {
     let text = "";
+    // 先压缩图片（手机照片太大/HEIC 会被识别服务拒绝）
+    let uploadFile = file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+      if (blob) uploadFile = new File([blob], "invoice.jpg", {type: "image/jpeg"});
+    } catch (err) { /* 用原图 */ }
     // 云端 OCR（识别快且准）
     try {
       const fd = new FormData();
       fd.append("apikey", "helloworld");
-      fd.append("file", file);
+      fd.append("file", uploadFile);
       fd.append("language", "chs");
       fd.append("OCREngine", "2");
       fd.append("scale", "true");
@@ -1069,7 +1081,7 @@ $("invoiceOcrInput").onchange = async (e) => {
       const workerCode = await (await fetch(ocrBase + "/worker.min.js")).text();
       const workerUrl = URL.createObjectURL(new Blob([workerCode], {type: "application/javascript"}));
       const result = await Promise.race([
-        Tesseract.recognize(file, "chi_sim+eng", {
+        Tesseract.recognize(uploadFile, "chi_sim+eng", {
           workerPath: workerUrl, corePath: ocrBase, langPath: ocrBase, gzip: true,
           logger: (m) => { if (m.status === "recognizing text")
             toast("正在识别发票 " + Math.round((m.progress || 0) * 100) + "%"); }
