@@ -1092,11 +1092,10 @@ $("invoiceOcrInput").onchange = async (e) => {
     }
     if (!text) throw new Error("empty");
     const inv = parseInvoiceQR(text.replace(/\s+/g, " "));
-    if (inv.amount == null) {
-      const m = text.match(/(?:价税合计|合计金额|总金额)[^\d]{0,20}([\d,]+\.\d{2})/);
-      if (m) inv.amount = parseFloat(m[1].replace(/,/g, ""));
-    }
-    if (inv.amount == null) {
+    // 金额优先取“（小写）¥”后面的价税合计，其次取最大金额，避免取到明细行金额
+    const smallM = text.match(/小写[^\d]{0,10}([\d,]+\.\d{2})/);
+    if (smallM) inv.amount = parseFloat(smallM[1].replace(/,/g, ""));
+    else {
       const nums = (text.match(/\d[\d,]*\.\d{2}/g) || [])
         .map((x) => parseFloat(x.replace(/,/g, ""))).filter((x) => x > 0 && x < 10000000);
       if (nums.length) inv.amount = Math.max.apply(null, nums);
