@@ -706,7 +706,7 @@ function renderRecords() {
       '<div class="amt">' + fmt(r.amount) + "</div></div>" +
       '<div class="meta">' + esc(r.employee_name) + " · " + esc(r.category) + " · " +
         esc(r.pay_date) + (r.pay_method ? " · " + esc(r.pay_method) : "") +
-        (r.invoice_number ? " · 发票号 " + esc(r.invoice_number) : "") + "</div>" +
+        (r.invoice_number && (r.description||"").indexOf(r.invoice_number) < 0 ? " · 发票号 " + esc(r.invoice_number) : "") + "</div>" +
       '<div class="ops">' +
         '<button class="small-btn" data-edit="' + esc(r.id) + '">修改</button>' +
         '<button class="small-btn danger" data-del="' + esc(r.id) + '">删除重填</button>' +
