@@ -862,7 +862,7 @@ function parseInvoiceQR(text) {
   }
   // 增值税发票二维码：01,10,发票代码,发票号码,金额,开票日期,校验码,...
   const parts = text.split(",");
-  if (parts.length >= 6 && /^\d{2}$/.test(parts[0]) && /^\d+$/.test(parts[2])) {
+  if (parts.length >= 6 && /^\d{2}$/.test(parts[0]) && /^\d*$/.test(parts[2])) {
     out.number = parts[3] || out.number;
     const amt = parseFloat(parts[4]);
     if (!isNaN(amt) && amt > 0) out.amount = amt;
