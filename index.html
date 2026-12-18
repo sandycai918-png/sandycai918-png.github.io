@@ -148,7 +148,9 @@
   #scanVideo{width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover}
   @page{size:A4 portrait;margin:15mm}
   @media print{
-    header,.tabs,.mode-banner,.no-print{display:none !important}
+    header,.tabs,.mode-banner,.no-print,main{display:none !important}
+    #previewOverlay{position:static !important;display:block !important;background:none !important;padding:0 !important}
+    #previewOverlay .modal{box-shadow:none !important;max-height:none !important;overflow:visible !important;width:100% !important;max-width:none !important}
     body{background:#fff;padding:0;font-size:12pt}
     main{padding:0;max-width:none}
     .card{border:0;box-shadow:none}
@@ -774,7 +776,7 @@ $("csvBtn").onclick = () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$("printBtn").onclick = () => window.print();
+$("printBtn").onclick = () => { $("previewBtn").click(); setTimeout(() => window.print(), 300); };
 $("previewCloseBtn").onclick = () => $("previewOverlay").classList.remove("show");
 $("previewPrintBtn").onclick = () => window.print();
 $("previewBtn").onclick = () => {
