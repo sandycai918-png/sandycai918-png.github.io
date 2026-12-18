@@ -565,7 +565,7 @@ $("saveBtn").onclick = async () => {
     amount: Math.round(amount * 100) / 100,
     description: description,
     category: selectedCategory,
-    pay_date: $("dateInput").value || todayStr(),
+    pay_date: editingId ? ($("dateInput").value || todayStr()) : todayStr(), // 新记录按保存当天，不看发票日期
     pay_method: $("methodInput").value || null,
     device_id: deviceId(),
     invoice_number: invoiceData.number || null,
