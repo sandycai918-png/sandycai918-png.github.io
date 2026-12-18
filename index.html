@@ -826,10 +826,20 @@ function renderInvoiceInfo() {
   if (invoiceData.number) html += "发票号：" + esc(invoiceData.number) + "<br>";
   const dl = invoiceData.fileUrl || invoiceData.url;
   if (dl) html += '<a href="' + esc(dl) + '" target="_blank" rel="noopener">下载 / 查看发票</a>　';
-  html += '<a href="#" id="attachInvoiceLink">' + (invoiceData.fileUrl ? "更换发票文件" : "上传发票文件(PDF/图片)") + "</a>";
+  html += '<a href="#" id="attachInvoiceLink">' + (invoiceData.fileUrl ? "更换发票文件" : "上传发票文件(PDF/图片)") + "</a>　";
+  html += '<a href="#" id="clearInvoiceLink" style="color:var(--danger)">清除重拍</a>';
   box.innerHTML = html;
   box.className = "invoice-info show";
   $("attachInvoiceLink").onclick = (e) => { e.preventDefault(); $("invoiceFileInput").click(); };
+  $("clearInvoiceLink").onclick = (e) => {
+    e.preventDefault();
+    invoiceData = {number: "", url: "", fileUrl: ""};
+    $("amountInput").value = "";
+    $("descInput").value = "";
+    $("dateInput").value = todayStr();
+    renderInvoiceInfo();
+    toast("已清除，重新扫码或拍照");
+  };
 }
 
 function parseInvoiceQR(text) {
