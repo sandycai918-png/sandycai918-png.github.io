@@ -29,10 +29,10 @@
   }
   header{
     background:linear-gradient(160deg,var(--teal),var(--teal-dark));
-    color:#fff; padding:calc(18px + env(safe-area-inset-top)) 20px 18px;
+    color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
   }
   .head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:640px;margin:0 auto}
-  .greet{font-size:20px;font-weight:700}
+  .greet{font-size:17px;font-weight:700}
   .head-sub{font-size:13px;opacity:.85;margin-top:2px}
   .head-actions{display:flex;gap:8px;flex-shrink:0}
   .ghost-btn{
@@ -40,49 +40,49 @@
     border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;
   }
   .ghost-btn:active{background:rgba(255,255,255,.3)}
-  main{max-width:640px;margin:0 auto;padding:16px}
+  main{max-width:640px;margin:0 auto;padding:10px 12px}
   .mode-banner{
     display:none;background:var(--amber-bg);color:var(--amber);border:1px solid #f0dcb0;
     border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;
   }
   .mode-banner.show{display:block}
   .tabs{
-    display:flex;background:#e9efec;border-radius:999px;padding:4px;margin-bottom:16px;
+    display:flex;background:#e9efec;border-radius:999px;padding:4px;margin-bottom:10px;
   }
   .tabs button{
-    flex:1;border:0;background:transparent;padding:11px 0;font-size:15px;font-weight:600;
+    flex:1;border:0;background:transparent;padding:8px 0;font-size:15px;font-weight:600;
     color:var(--muted);border-radius:999px;cursor:pointer;
   }
   .tabs button.active{background:#fff;color:var(--teal-dark);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
-  .card h2{margin:0 0 14px;font-size:16px}
-  label.field{display:block;margin-bottom:14px}
-  label.field .lab{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:15px}
+  label.field{display:block;margin-bottom:10px}
+  label.field .lab{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:600}
   input[type="text"],input[type="number"],input[type="date"],input[type="month"],input[type="password"],select,textarea{
-    width:100%;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;
+    width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;
     font-size:16px;background:#fff;color:var(--ink);outline:none;font-family:inherit;
   }
   input:focus,select:focus,textarea:focus{border-color:var(--teal)}
-  textarea{resize:vertical;min-height:52px}
+  textarea{resize:vertical;min-height:44px}
   .amount-wrap{position:relative}
   .amount-wrap .yen{
     position:absolute;left:14px;top:50%;transform:translateY(-50%);
     font-size:24px;font-weight:700;color:var(--teal-dark);pointer-events:none;
   }
-  .amount-wrap input{padding-left:42px;font-size:26px;font-weight:700}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .amount-wrap input{padding-left:42px;font-size:24px;font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{
     border:1.5px solid var(--line);background:#fff;border-radius:999px;
-    padding:9px 18px;font-size:15px;cursor:pointer;color:var(--ink);
+    padding:7px 15px;font-size:15px;cursor:pointer;color:var(--ink);
   }
   .chip.active{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
-  div.more{margin-bottom:14px;border-top:1px dashed var(--line);padding-top:14px}
+  div.more{margin-bottom:10px;border-top:1px dashed var(--line);padding-top:10px}
   .two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
   .two-col label.field{min-width:0;overflow:hidden}
-  .two-col input,.two-col select{width:100%;max-width:100%;min-width:0;padding:13px 6px;font-size:14px}
+  .two-col input,.two-col select{width:100%;max-width:100%;min-width:0;padding:10px 6px;font-size:14px}
   input[type="date"]{-webkit-appearance:none;appearance:none;text-align:left}
   .big-btn{
-    width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;
+    width:100%;border:0;border-radius:14px;padding:13px;font-size:17px;font-weight:700;
     background:var(--teal);color:#fff;cursor:pointer;
   }
   .big-btn:active{background:var(--teal-dark)}
@@ -91,7 +91,7 @@
   .btn-row .big-btn{flex:2}
   .cancel-btn{
     flex:1;border:1.5px solid var(--line);background:#fff;border-radius:14px;
-    font-size:16px;font-weight:600;color:var(--muted);cursor:pointer;padding:16px;
+    font-size:16px;font-weight:600;color:var(--muted);cursor:pointer;padding:13px;
   }
   .month-row{display:flex;align-items:center;gap:10px;margin-bottom:14px}
   .month-row .lab{font-size:13px;color:var(--muted);font-weight:600;flex-shrink:0}
@@ -139,8 +139,10 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .view{display:none}
   .view.active{display:block}
-  .scan-btn{width:100%;border:2px dashed var(--teal);background:var(--teal-soft);color:var(--teal-dark);
-    border-radius:14px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:16px}
+  .scan-row{display:flex;gap:8px;margin-bottom:12px}
+  .scan-btn{flex:1;border:2px dashed var(--teal);background:var(--teal-soft);color:var(--teal-dark);
+    border-radius:14px;padding:12px 4px;font-size:15px;font-weight:700;cursor:pointer}
+  #saveRow{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);padding-top:6px}
   .invoice-info{display:none;background:var(--teal-soft);border-radius:12px;padding:12px 14px;
     font-size:14px;margin-bottom:14px;word-break:break-all}
   .invoice-info.show{display:block}
@@ -185,8 +187,10 @@
   <section class="view active" id="viewEntry">
     <div class="card">
       <h2 id="formTitle">新增付款</h2>
-      <button type="button" class="scan-btn" id="scanBtn">📷 扫描发票二维码自动填写</button>
-      <button type="button" class="scan-btn" id="ocrBtn" style="margin-top:-6px">🧾 拍发票/选PDF识别金额</button>
+      <div class="scan-row">
+        <button type="button" class="scan-btn" id="scanBtn">📷 扫发票二维码</button>
+        <button type="button" class="scan-btn" id="ocrBtn">🧾 拍发票/PDF识别</button>
+      </div>
       <input type="file" id="invoiceImageInput" accept="image/*" capture="environment" style="display:none">
       <input type="file" id="invoiceOcrInput" accept="image/*,application/pdf" style="display:none">
       <input type="file" id="invoiceFileInput" accept="application/pdf,image/*" style="display:none">
@@ -202,8 +206,8 @@
         <span class="lab">使用说明</span>
         <textarea id="descInput" placeholder="例如：采购不锈钢板材 2 张，供应商某某五金"></textarea>
       </label>
-      <div class="field" style="margin-bottom:14px">
-        <span class="lab" style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600">类别</span>
+      <div class="field" style="margin-bottom:10px">
+        <span class="lab" style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:600">类别</span>
         <div class="chips" id="categoryChips"></div>
       </div>
       <div class="more">
@@ -225,7 +229,7 @@
           </label>
         </div>
       </div>
-      <div class="btn-row">
+      <div class="btn-row" id="saveRow">
         <button class="cancel-btn" id="cancelEditBtn" style="display:none">取消修改</button>
         <button class="big-btn" id="saveBtn">保存</button>
       </div>
