@@ -167,9 +167,7 @@
       <div class="head-sub">付款记录 · 每月自动汇总报销凭证</div>
     </div>
     <div class="head-actions">
-      <button class="ghost-btn" id="pinBtn" style="display:none">公司口令</button>
       <button class="ghost-btn" id="refreshBtn">刷新</button>
-      <button class="ghost-btn" id="changeNameBtn">更换姓名</button>
     </div>
   </div>
 </header>
@@ -832,7 +830,6 @@ $("refreshBtn").onclick = async () => {
   } catch (e) {}
   location.reload();
 };
-$("changeNameBtn").onclick = openNameModal;
 $("nameSaveBtn").onclick = () => {
   const name = $("nameInput").value.trim();
   if (!name) { $("nameErr").textContent = "请填写姓名"; return; }
@@ -859,7 +856,6 @@ $("pinSaveBtn").onclick = () => {
   if (pinResolve) { pinResolve(pin); pinResolve = null; }
   loadRecords();
 };
-$("pinBtn").onclick = () => openPinModal("");
 function maybeAskPin() {
   if (cloudMode && !localStorage.getItem(LS.pin)) openPinModal("");
 }
@@ -1237,7 +1233,6 @@ function init() {
   resetForm();
   setMonth(monthStr());
   if (!cloudMode) $("modeBanner").classList.add("show");
-  else $("pinBtn").style.display = "";
   if (!employeeName()) openNameModal();
   else maybeAskPin();
   if (!cloudMode || localStorage.getItem(LS.pin)) loadRecords();
