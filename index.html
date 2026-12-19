@@ -429,7 +429,7 @@ function amountUpper(num) {
 
 /* ============================================================
    数据层：云端（Supabase PostgREST）/ 本地（localStorage）
-   统一接口 list / create / update / remove，返回 Promise。
+   统一接口 list / create / update（记录不能删除，只能修改），返回 Promise。
    ============================================================ */
 const LocalStore = {
   read() {
@@ -452,9 +452,6 @@ const LocalStore = {
     if (i < 0) throw new Error("记录不存在");
     rows[i] = Object.assign({}, rows[i], patch);
     this.write(rows); return rows[i];
-  },
-  async remove(id) {
-    this.write(this.read().filter((r) => r.id !== id));
   }
 };
 
@@ -508,12 +505,6 @@ const CloudStore = {
       body: JSON.stringify(patch)
     });
     return rows && rows[0];
-  },
-  async remove(id) {
-    await this.request(this.base() + "?id=eq." + encodeURIComponent(id), {
-      method: "DELETE",
-      headers: this.headers()
-    });
   }
 };
 
@@ -666,20 +657,6 @@ function startEdit(id) {
   window.scrollTo({top: 0, behavior: "smooth"});
 }
 
-async function deleteRecord(id) {
-  const r = records.find((x) => x.id === id);
-  if (!r) return;
-  if (!confirm("删除这条记录？\n" + r.description + "　" + fmt(r.amount) + "\n删除后可以重新填写。")) return;
-  try {
-    await store.remove(id);
-    records = records.filter((x) => x.id !== id);
-    if (editingId === id) resetForm();
-    renderRecords();
-    toast("已删除");
-  } catch (e) {
-    handleError(e, "删除失败");
-  }
-}
 
 /* ---------------- 记录与汇总 ---------------- */
 function monthRecords() {
@@ -713,15 +690,11 @@ function renderRecords() {
         (r.invoice_number && (r.description||"").indexOf(r.invoice_number) < 0 ? " · 发票号 " + esc(r.invoice_number) : "") + "</div>" +
       '<div class="ops">' +
         '<button class="small-btn" data-edit="' + esc(r.id) + '">修改</button>' +
-        '<button class="small-btn danger" data-del="' + esc(r.id) + '">删除重填</button>' +
         ((r.invoice_file_url || r.invoice_url)
           ? '<button class="small-btn" data-invoice="' + esc(r.invoice_file_url || r.invoice_url) + '">下载发票</button>' : "") +
       "</div></div>").join("");
   $("recordList").querySelectorAll("[data-edit]").forEach((b) => {
     b.onclick = () => startEdit(b.dataset.edit);
-  });
-  $("recordList").querySelectorAll("[data-del]").forEach((b) => {
-    b.onclick = () => deleteRecord(b.dataset.del);
   });
   $("recordList").querySelectorAll("[data-invoice]").forEach((b) => {
     b.onclick = () => window.open(b.dataset.invoice, "_blank");
