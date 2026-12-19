@@ -519,6 +519,7 @@ let invoiceData = {number: "", url: "", fileUrl: ""};
 let pendingInvoiceFile = null; // 拍/选的发票文件，点保存时自动上传
 
 function employeeName() { return (localStorage.getItem(LS.name) || "").trim(); }
+function isOwnRecord(r) { return !!r && !!employeeName() && String(r.employee_name || "").trim() === employeeName(); }
 
 /* ---------------- 视图切换 ---------------- */
 function showView(name) {
@@ -565,6 +566,7 @@ $("saveBtn").onclick = async () => {
   const amount = parseFloat($("amountInput").value);
   const description = $("descInput").value.trim();
   if (!employeeName()) { openNameModal(); return; }
+  if (editingId && !isOwnRecord(records.find((x) => x.id === editingId))) { toast("只能修改自己的记录"); resetForm(); return; }
   if (isNaN(amount) || amount <= 0) { toast("请填写正确的金额"); $("amountInput").focus(); return; }
   if (!description) { toast("请填写使用说明"); $("descInput").focus(); return; }
   const rec = {
@@ -641,6 +643,7 @@ function sortRecords() {
 function startEdit(id) {
   const r = records.find((x) => x.id === id);
   if (!r) return;
+  if (!isOwnRecord(r)) { toast("只能修改自己的记录"); return; }
   editingId = id;
   $("formTitle").textContent = "修改付款记录";
   $("saveBtn").textContent = "保存修改";
@@ -689,7 +692,7 @@ function renderRecords() {
         esc(r.pay_date) + (r.pay_method ? " · " + esc(r.pay_method) : "") +
         (r.invoice_number && (r.description||"").indexOf(r.invoice_number) < 0 ? " · 发票号 " + esc(r.invoice_number) : "") + "</div>" +
       '<div class="ops">' +
-        '<button class="small-btn" data-edit="' + esc(r.id) + '">修改</button>' +
+        (isOwnRecord(r) ? '<button class="small-btn" data-edit="' + esc(r.id) + '">修改</button>' : "") +
         ((r.invoice_file_url || r.invoice_url)
           ? '<button class="small-btn" data-invoice="' + esc(r.invoice_file_url || r.invoice_url) + '">下载发票</button>' : "") +
       "</div></div>").join("");
