@@ -3,7 +3,7 @@
 /* 付款记录 PWA service worker：缓存应用外壳，支持离线打开。
    云端数据请求（跨域 Supabase）一律走网络，不缓存。 */
 
-const CACHE_NAME = "payment-pwa-v39";
+const CACHE_NAME = "payment-pwa-v40";
 const APP_SHELL = [
   "./",
   "./index.html",
