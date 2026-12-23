@@ -145,7 +145,19 @@
   .scan-row{display:flex;gap:8px;margin-bottom:12px}
   .scan-btn{flex:1;border:2px dashed var(--teal);background:var(--teal-soft);color:var(--teal-dark);
     border-radius:14px;padding:12px 4px;font-size:15px;font-weight:700;cursor:pointer}
-  #saveRow{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);padding-top:6px}
+  #saveRow{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);padding-top:6px;z-index:5}
+  #voucherActions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0;z-index:5}
+  /* 预览弹窗：内容区滚动，关闭/打印按钮栏固定在弹窗底部始终可见 */
+  #previewOverlay .modal.preview-modal{
+    display:flex;flex-direction:column;padding:0;overflow:hidden;
+    max-width:720px;width:94vw;max-height:92vh;max-height:92dvh;
+  }
+  #previewContent{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:26px 22px 18px;flex:1 1 auto;min-height:0}
+  .preview-actions{
+    position:sticky;bottom:0;flex:0 0 auto;background:#fff;
+    border-top:1px solid var(--line);margin-top:0;
+    padding:12px 22px calc(16px + env(safe-area-inset-bottom));
+  }
   .invoice-info{display:none;background:var(--teal-soft);border-radius:12px;padding:12px 14px;
     font-size:14px;margin-bottom:14px;word-break:break-all}
   .invoice-info.show{display:block}
@@ -155,7 +167,9 @@
   @media print{
     header,.tabs,.mode-banner,.no-print,main{display:none !important}
     #previewOverlay{position:static !important;display:block !important;background:none !important;padding:0 !important}
-    #previewOverlay .modal{box-shadow:none !important;max-height:none !important;overflow:visible !important;width:100% !important;max-width:none !important}
+    #previewOverlay .modal{box-shadow:none !important;max-height:none !important;overflow:visible !important;width:100% !important;max-width:none !important;display:block !important;padding:0 !important}
+    #previewContent{overflow:visible !important;padding:0 !important}
+    .preview-actions{display:none !important}
     body{background:#fff;padding:0;font-size:12pt}
     main{padding:0;max-width:none}
     .card{border:0;box-shadow:none}
@@ -272,7 +286,7 @@
         <div>审批人签字<div class="line"></div></div>
       </div>
     </div>
-    <div class="btn-row no-print">
+    <div class="btn-row no-print" id="voucherActions">
       <button class="big-btn" id="csvBtn" style="flex:1">导出 CSV</button>
       <button class="cancel-btn" id="printBtn" style="flex:1">打印</button>
       <button class="cancel-btn" id="previewBtn" style="flex:1">预览</button>
@@ -282,9 +296,9 @@
 
 <!-- 报销凭证预览 -->
 <div class="overlay" id="previewOverlay">
-  <div class="modal" style="max-width:720px;width:94vw;max-height:92vh;overflow:auto">
+  <div class="modal preview-modal">
     <div id="previewContent"></div>
-    <div class="btn-row no-print" style="margin-top:16px">
+    <div class="btn-row no-print preview-actions">
       <button class="cancel-btn" id="previewCloseBtn">关闭</button>
       <button class="big-btn" id="previewPrintBtn">打印</button>
     </div>
