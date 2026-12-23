@@ -147,14 +147,23 @@
     border-radius:14px;padding:12px 4px;font-size:15px;font-weight:700;cursor:pointer}
   #saveRow{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);padding-top:6px;z-index:5}
   #voucherActions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0;z-index:5}
-  /* 预览弹窗：内容区滚动，关闭/打印按钮栏固定在弹窗底部始终可见 */
+  /* 预览弹窗：内容区滚动，关闭/打印按钮栏固定在弹窗底部始终可见。
+     弹窗必须给确定 height（不能只有 max-height）：iOS Safari 下 flex 容器
+     只有 max-height 时子项高度不被约束，内容溢出被裁、划不动。 */
+  body.modal-open{overflow:hidden}
+  #previewOverlay{overscroll-behavior:contain}
   #previewOverlay .modal.preview-modal{
     display:flex;flex-direction:column;padding:0;overflow:hidden;
-    max-width:720px;width:94vw;max-height:92vh;max-height:92dvh;
+    max-width:720px;width:94vw;
+    height:92vh;height:92dvh;max-height:92vh;max-height:92dvh;
   }
-  #previewContent{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:26px 22px 18px;flex:1 1 auto;min-height:0}
+  #previewContent{
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;touch-action:pan-y;
+    padding:26px 22px 18px;flex:1 1 0%;min-height:0;
+  }
   .preview-actions{
-    position:sticky;bottom:0;flex:0 0 auto;background:#fff;
+    flex:0 0 auto;background:#fff;
     border-top:1px solid var(--line);margin-top:0;
     padding:12px 22px calc(16px + env(safe-area-inset-bottom));
   }
@@ -167,7 +176,8 @@
   @media print{
     header,.tabs,.mode-banner,.no-print,main{display:none !important}
     #previewOverlay{position:static !important;display:block !important;background:none !important;padding:0 !important}
-    #previewOverlay .modal{box-shadow:none !important;max-height:none !important;overflow:visible !important;width:100% !important;max-width:none !important;display:block !important;padding:0 !important}
+    body.modal-open{overflow:visible !important}
+    #previewOverlay .modal{box-shadow:none !important;height:auto !important;max-height:none !important;overflow:visible !important;width:100% !important;max-width:none !important;display:block !important;padding:0 !important}
     #previewContent{overflow:visible !important;padding:0 !important}
     .preview-actions{display:none !important}
     body{background:#fff;padding:0;font-size:12pt}
@@ -784,7 +794,10 @@ $("csvBtn").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 $("printBtn").onclick = () => { $("previewBtn").click(); setTimeout(() => window.print(), 300); };
-$("previewCloseBtn").onclick = () => $("previewOverlay").classList.remove("show");
+$("previewCloseBtn").onclick = () => {
+  $("previewOverlay").classList.remove("show");
+  document.body.classList.remove("modal-open");
+};
 $("previewPrintBtn").onclick = () => window.print();
 $("previewBtn").onclick = () => {
   const rows = monthRecords().slice().sort((a, b) =>
@@ -826,7 +839,9 @@ $("previewBtn").onclick = () => {
   html += "<div class='sign-row'><div>经办人签字<div class='line'></div></div>" +
           "<div>审批人签字<div class='line'></div></div></div>";
   $("previewContent").innerHTML = html;
+  $("previewContent").scrollTop = 0;
   $("previewOverlay").classList.add("show");
+  document.body.classList.add("modal-open");
 };
 
 /* ---------------- 月份切换（两处同步） ---------------- */
