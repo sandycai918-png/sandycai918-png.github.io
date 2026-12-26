@@ -101,6 +101,9 @@
   .summary-cell .amt{font-size:16px;font-weight:700;color:var(--teal-dark);margin-top:2px;word-break:break-all}
   .month-total{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;border-top:1px solid var(--line);margin-top:12px}
   .month-total .amt{font-size:22px;font-weight:800;color:var(--teal-dark)}
+  .name-filter{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;margin-top:4px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .name-filter::-webkit-scrollbar{display:none}
+  .name-filter .chip{flex:0 0 auto;white-space:nowrap}
   .own-total{display:flex;justify-content:space-between;align-items:baseline;background:var(--teal-soft);border-radius:12px;padding:12px 14px;margin-bottom:14px}
   .own-total .lab{font-size:15px;font-weight:700;color:var(--teal-dark)}
   .own-total .amt{font-size:22px;font-weight:800;color:var(--teal-dark)}
@@ -271,9 +274,10 @@
         <input type="month" id="monthInputRecords">
       </div>
       <div class="own-total"><span class="lab" id="ownTotalLab">本月我的合计</span><span class="amt" id="ownTotal">0 笔 ¥0.00</span></div>
-      <h2>本月汇总（按类别）</h2>
+      <h2 id="summaryTitle">本月汇总（按类别）</h2>
       <div class="summary-grid" id="categorySummary"></div>
       <div class="month-total"><span>合计</span><span class="amt" id="monthTotal">¥0.00</span></div>
+      <div class="name-filter" id="nameFilter"></div>
     </div>
     <div id="recordList"></div>
   </section>
@@ -545,6 +549,7 @@ let records = [];
 let selectedCategory = "材料";
 let editingId = null;
 let currentMonth = monthStr();
+let selectedPerson = ""; // 记录页姓名筛选：""=全部
 let invoiceData = {number: "", url: "", fileUrl: ""};
 let pendingInvoiceFile = null; // 拍/选的发票文件，点保存时自动上传
 
@@ -704,7 +709,23 @@ function ownMonthSummary(rows) {
   return {count: count, amount: amount};
 }
 function renderRecords() {
-  const rows = monthRecords();
+  const allRows = monthRecords();
+  /* 姓名标签：全部 + 本月有记录的每个人（trim 后去重） */
+  const names = [];
+  allRows.forEach((r) => {
+    const n = String(r.employee_name || "").trim() || "（未填姓名）";
+    if (names.indexOf(n) < 0) names.push(n);
+  });
+  if (selectedPerson && names.indexOf(selectedPerson) < 0) selectedPerson = "";
+  $("nameFilter").innerHTML = [""].concat(names).map((n) =>
+    '<button class="chip' + (selectedPerson === n ? " active" : "") +
+    '" data-person="' + esc(n) + '">' + esc(n || "全部") + "</button>").join("");
+  $("nameFilter").querySelectorAll("[data-person]").forEach((b) => {
+    b.onclick = () => { selectedPerson = b.dataset.person; renderRecords(); };
+  });
+  const rows = selectedPerson
+    ? allRows.filter((r) => (String(r.employee_name || "").trim() || "（未填姓名）") === selectedPerson)
+    : allRows;
   const byCat = {};
   CATEGORIES.forEach((c) => { byCat[c] = 0; });
   let total = 0;
@@ -713,11 +734,13 @@ function renderRecords() {
     total += a;
     byCat[CATEGORIES.indexOf(r.category) >= 0 ? r.category : "其他"] += a;
   });
+  $("summaryTitle").textContent = selectedPerson
+    ? selectedPerson + "汇总（按类别）" : "本月汇总（按类别）";
   $("categorySummary").innerHTML = CATEGORIES.map((c) =>
     '<div class="summary-cell"><div class="cat">' + esc(c) + '</div><div class="amt">' +
     fmt(byCat[c]) + "</div></div>").join("");
   $("monthTotal").textContent = fmt(total);
-  const own = ownMonthSummary(rows);
+  const own = ownMonthSummary(allRows);
   $("ownTotalLab").textContent = "本月我的合计" + (employeeName() ? "（" + employeeName() + "）" : "");
   $("ownTotal").textContent = own.count + " 笔 " + fmt(own.amount);
 
