@@ -712,14 +712,22 @@ function renderRecords() {
   const allRows = monthRecords();
   /* 姓名标签：全部 + 本月有记录的每个人（trim 后去重） */
   const names = [];
+  const personSum = {};
+  let allTotal = 0;
   allRows.forEach((r) => {
     const n = String(r.employee_name || "").trim() || "（未填姓名）";
-    if (names.indexOf(n) < 0) names.push(n);
+    if (names.indexOf(n) < 0) { names.push(n); personSum[n] = {count: 0, amount: 0}; }
+    personSum[n].count += 1;
+    personSum[n].amount += Number(r.amount || 0);
+    allTotal += Number(r.amount || 0);
   });
   if (selectedPerson && names.indexOf(selectedPerson) < 0) selectedPerson = "";
   $("nameFilter").innerHTML = [""].concat(names).map((n) =>
     '<button class="chip' + (selectedPerson === n ? " active" : "") +
-    '" data-person="' + esc(n) + '">' + esc(n || "全部") + "</button>").join("");
+    '" data-person="' + esc(n) + '">' +
+    esc(n ? n + " · " + personSum[n].count + "笔 " + fmt(personSum[n].amount)
+          : "全部 · " + allRows.length + "笔 " + fmt(allTotal)) +
+    "</button>").join("");
   $("nameFilter").querySelectorAll("[data-person]").forEach((b) => {
     b.onclick = () => { selectedPerson = b.dataset.person; renderRecords(); };
   });
