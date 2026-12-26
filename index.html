@@ -711,13 +711,20 @@ function ownMonthSummary(rows) {
 }
 function renderRecords() {
   const allRows = monthRecords();
-  /* 姓名标签：全部 + 本月有记录的每个人（trim 后去重） */
+  /* 姓名标签：全部 + 所有用过APP的人（全部历史记录姓名去重），
+     本月没记录的人也列，显示0笔¥0.00；加总只算当前月份 */
   const names = [];
   const personSum = {};
+  records.forEach((r) => {
+    const n = String(r.employee_name || "").trim() || "（未填姓名）";
+    if (names.indexOf(n) < 0) { names.push(n); personSum[n] = {count: 0, amount: 0}; }
+  });
+  /* 本机已注册姓名也列上（还没记过账时显示0笔） */
+  const myName = employeeName();
+  if (myName && names.indexOf(myName) < 0) { names.push(myName); personSum[myName] = {count: 0, amount: 0}; }
   let allTotal = 0;
   allRows.forEach((r) => {
     const n = String(r.employee_name || "").trim() || "（未填姓名）";
-    if (names.indexOf(n) < 0) { names.push(n); personSum[n] = {count: 0, amount: 0}; }
     personSum[n].count += 1;
     personSum[n].amount += Number(r.amount || 0);
     allTotal += Number(r.amount || 0);
@@ -755,7 +762,8 @@ function renderRecords() {
   $("ownTotal").textContent = own.count + " 笔 " + fmt(own.amount);
 
   if (!rows.length) {
-    $("recordList").innerHTML = '<div class="card empty">这个月还没有付款记录</div>';
+    $("recordList").innerHTML = '<div class="card empty">' +
+      esc(selectedPerson ? selectedPerson + "这个月还没有付款记录 · 0笔 ¥0.00" : "这个月还没有付款记录") + "</div>";
     return;
   }
   $("recordList").innerHTML = rows.map((r) =>
