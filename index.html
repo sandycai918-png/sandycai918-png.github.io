@@ -101,9 +101,10 @@
   .summary-cell .amt{font-size:16px;font-weight:700;color:var(--teal-dark);margin-top:2px;word-break:break-all}
   .month-total{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;border-top:1px solid var(--line);margin-top:12px}
   .month-total .amt{font-size:22px;font-weight:800;color:var(--teal-dark)}
-  .name-filter{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;margin-top:4px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .name-filter::-webkit-scrollbar{display:none}
-  .name-filter .chip{flex:0 0 auto;white-space:nowrap}
+  .name-filter{display:flex;flex-wrap:wrap;gap:8px;padding:12px 2px 4px;margin-top:4px;border-top:1px solid var(--line)}
+  .name-filter .chip{flex:1 1 30%;white-space:normal;text-align:center;line-height:1.35;padding:8px 6px;font-size:14px;border-radius:14px}
+  .name-filter .chip b{display:block;font-size:15px}
+  .name-filter .chip span{display:block;font-size:12px;opacity:.75}
   .own-total{display:flex;justify-content:space-between;align-items:baseline;background:var(--teal-soft);border-radius:12px;padding:12px 14px;margin-bottom:14px}
   .own-total .lab{font-size:15px;font-weight:700;color:var(--teal-dark)}
   .own-total .amt{font-size:22px;font-weight:800;color:var(--teal-dark)}
@@ -725,8 +726,9 @@ function renderRecords() {
   $("nameFilter").innerHTML = [""].concat(names).map((n) =>
     '<button class="chip' + (selectedPerson === n ? " active" : "") +
     '" data-person="' + esc(n) + '">' +
-    esc(n ? n + " · " + personSum[n].count + "笔 " + fmt(personSum[n].amount)
-          : "全部 · " + allRows.length + "笔 " + fmt(allTotal)) +
+    "<b>" + esc(n || "全部") + "</b><span>" +
+    esc(n ? personSum[n].count + "笔 " + fmt(personSum[n].amount)
+          : allRows.length + "笔 " + fmt(allTotal)) + "</span>" +
     "</button>").join("");
   $("nameFilter").querySelectorAll("[data-person]").forEach((b) => {
     b.onclick = () => { selectedPerson = b.dataset.person; renderRecords(); };
