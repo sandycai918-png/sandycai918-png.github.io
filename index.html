@@ -150,7 +150,14 @@
   .scan-btn{flex:1;border:2px dashed var(--teal);background:var(--teal-soft);color:var(--teal-dark);
     border-radius:14px;padding:12px 4px;font-size:15px;font-weight:700;cursor:pointer}
   #saveRow{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--card);padding-top:6px;z-index:5}
-  #voucherActions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0;z-index:5}
+  #voucherActions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #voucherActions .big-btn,#voucherActions .cancel-btn{width:100%}
+  .detail-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
+  table.detail{min-width:780px;font-size:13px}
+  table.detail th,table.detail td{padding:7px 8px;vertical-align:top;word-break:break-word}
+  table.detail td.amt-cell{text-align:right;white-space:nowrap;font-weight:700}
+  table.detail td.inv-cell{word-break:break-all;font-size:12px}
+  .version-tag{text-align:center;color:var(--muted);font-size:12px;margin-top:10px}
   /* 预览弹窗：内容区滚动，关闭/打印按钮栏固定在弹窗底部始终可见。
      弹窗必须给确定 height（不能只有 max-height）：iOS Safari 下 flex 容器
      只有 max-height 时子项高度不被约束，内容溢出被裁、划不动。 */
@@ -176,7 +183,7 @@
   .invoice-info.show{display:block}
   .invoice-info a{color:var(--teal-dark);font-weight:700}
   #scanVideo{width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover}
-  @page{size:A4 portrait;margin:15mm}
+  @page{size:A4 landscape;margin:12mm}
   @media print{
     header,.tabs,.mode-banner,.no-print,main{display:none !important}
     #previewOverlay{position:static !important;display:block !important;background:none !important;padding:0 !important}
@@ -188,6 +195,11 @@
     main{padding:0;max-width:none}
     .card{border:0;box-shadow:none}
     table.voucher{width:100%}
+    .detail-wrap{overflow:visible}
+    table.detail{min-width:0;width:100%;font-size:10pt}
+    table.detail th,table.detail td{padding:5px 6px}
+    table.detail thead{display:table-header-group}
+    table.detail tr{page-break-inside:avoid}
   }
 </style>
 </head>
@@ -302,10 +314,12 @@
       </div>
     </div>
     <div class="btn-row no-print" id="voucherActions">
-      <button class="big-btn" id="csvBtn" style="flex:1">导出 CSV</button>
-      <button class="cancel-btn" id="printBtn" style="flex:1">打印</button>
-      <button class="cancel-btn" id="previewBtn" style="flex:1">预览</button>
+      <button class="big-btn" id="pdfBtn">分享 PDF</button>
+      <button class="cancel-btn" id="previewBtn">预览</button>
+      <button class="cancel-btn" id="printBtn">打印</button>
+      <button class="cancel-btn" id="csvBtn">导出 CSV</button>
     </div>
+    <div class="version-tag no-print">付款记录 v47</div>
   </section>
 </main>
 
@@ -315,7 +329,8 @@
     <div id="previewContent"></div>
     <div class="btn-row no-print preview-actions">
       <button class="cancel-btn" id="previewCloseBtn">关闭</button>
-      <button class="big-btn" id="previewPrintBtn">打印</button>
+      <button class="big-btn" id="previewPdfBtn">分享 PDF</button>
+      <button class="cancel-btn" id="previewPrintBtn">打印</button>
     </div>
   </div>
 </div>
@@ -811,6 +826,275 @@ function renderVoucher() {
   $("voucherUpper").textContent = amountUpper(total);
 }
 
+/* ---------------- 报销凭证 PDF（A4横版表格，每条记录一行，可转发） ----------------
+   手机端用 Canvas 按 A4 横版(297x210mm)排版渲染，再封装成 PDF 文件；
+   优先系统分享（可转发微信），不支持分享文件时自动下载。 */
+function voucherRowsSorted() {
+  return monthRecords().slice().sort((a, b) =>
+    String(a.pay_date || "").localeCompare(String(b.pay_date || "")) ||
+    String(a.employee_name || "").localeCompare(String(b.employee_name || "")));
+}
+function wrapTextLines(ctx, text, maxWidth) {
+  const s = String(text == null ? "" : text);
+  if (!s) return [""];
+  const lines = [];
+  let line = "";
+  for (const ch of s) {
+    if (ch === "\n") { lines.push(line); line = ""; continue; }
+    if (line && ctx.measureText(line + ch).width > maxWidth) { lines.push(line); line = ch; }
+    else line += ch;
+  }
+  if (line || !lines.length) lines.push(line);
+  return lines;
+}
+async function buildVoucherPdfBlob() {
+  const rows = voucherRowsSorted();
+  const parts = currentMonth.split("-");
+  const title = parts[0] + " 年 " + Number(parts[1]) + " 月报销凭证";
+  let total = 0;
+  rows.forEach((r) => { total += Number(r.amount || 0); });
+  const byEmp = {}, byCat = {};
+  rows.forEach((r) => {
+    const n = String(r.employee_name || "").trim() || "（未填姓名）";
+    byEmp[n] = byEmp[n] || {count: 0, amount: 0};
+    byEmp[n].count++; byEmp[n].amount += Number(r.amount || 0);
+    const c = r.category || "其他";
+    byCat[c] = (byCat[c] || 0) + Number(r.amount || 0);
+  });
+  const empSummary = Object.keys(byEmp).sort().map((n) =>
+    n + " " + byEmp[n].count + "笔 ¥" + byEmp[n].amount.toFixed(2)).join("　｜　") || "无";
+  const catSummary = Object.keys(byCat).map((c) =>
+    c + " ¥" + byCat[c].toFixed(2)).join("　｜　") || "无";
+
+  /* A4 横版：297x210mm，200dpi 渲染 */
+  const W = 2339, H = 1654, M = 110;               /* 页宽高与边距(px) */
+  const contentW = W - M * 2;
+  const cols = [                                   /* 序号 日期 姓名 金额 说明 类别 付款方式 发票号 */
+    {t: "序号", w: 0.045}, {t: "日期", w: 0.095}, {t: "姓名", w: 0.085},
+    {t: "金额（元）", w: 0.105}, {t: "说明", w: 0.335}, {t: "类别", w: 0.065},
+    {t: "付款方式", w: 0.085}, {t: "发票号", w: 0.185}
+  ];
+  cols.forEach((c) => { c.px = Math.floor(contentW * c.w); });
+  cols[4].px += contentW - cols.reduce((s, c) => s + c.px, 0);
+  const FONT = '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+  const measure = document.createElement("canvas").getContext("2d");
+
+  /* 先算每行高度（说明/发票号换行） */
+  const cellFont = "30px " + FONT, headFont = "bold 30px " + FONT;
+  const lineH = 40, padY = 14;
+  const rowCells = rows.map((r, i) => [
+    String(i + 1), String(r.pay_date || ""),
+    String(r.employee_name || "").trim() || "（未填姓名）",
+    Number(r.amount || 0).toFixed(2), String(r.description || ""),
+    String(r.category || "其他"), String(r.pay_method || ""),
+    String(r.invoice_number || "")
+  ]);
+  measure.font = cellFont;
+  const rowLines = rowCells.map((cells) =>
+    cells.map((txt, ci) => wrapTextLines(measure, txt, cols[ci].px - 24)));
+  const rowHeights = rowLines.map((cells) =>
+    Math.max(56, Math.max.apply(null, cells.map((l) => l.length)) * lineH + padY * 2));
+
+  /* 分页：首页含标题+汇总，其余页只有表头；末页留合计大写+签字栏 */
+  measure.font = "30px " + FONT;
+  const empLines = wrapTextLines(measure, "员工汇总：" + empSummary, contentW);
+  const catLines = wrapTextLines(measure, "按类别：" + catSummary, contentW);
+  const headH = 58, otherTop = 170, bottomLimit = H - 110;
+  const firstTop = 220 + (empLines.length + catLines.length) * 42 + 70;
+  const footerH = 300; /* 合计行+大写+签字 */
+  const pages = [];
+  let cur = [], y = firstTop + headH;
+  rows.forEach((r, i) => {
+    const isLast = i === rows.length - 1;
+    const need = rowHeights[i] + (isLast ? footerH : 0);
+    if (cur.length && y + need > bottomLimit) {
+      pages.push(cur); cur = []; y = otherTop + headH;
+    }
+    cur.push(i); y += rowHeights[i];
+  });
+  pages.push(cur);
+  if (!rows.length) pages[0] = [];
+
+  function drawPage(pageIdx, idxs) {
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#17201e"; ctx.textBaseline = "top";
+    let top;
+    if (pageIdx === 0) {
+      ctx.textAlign = "center";
+      ctx.font = "bold 56px " + FONT;
+      ctx.fillText(title, W / 2, 70);
+      ctx.font = "32px " + FONT; ctx.fillStyle = "#44524d";
+      ctx.fillText("苏州提多精密机械科技有限公司", W / 2, 150);
+      ctx.textAlign = "left"; ctx.fillStyle = "#17201e";
+      ctx.font = "30px " + FONT;
+      empLines.forEach((l, i) => ctx.fillText(l, M, 220 + i * 42));
+      catLines.forEach((l, i) => ctx.fillText(l, M, 220 + (empLines.length + i) * 42));
+      ctx.font = "bold 32px " + FONT;
+      ctx.fillText("明细（" + rows.length + " 笔，每条一行）", M, firstTop - 52);
+      top = firstTop;
+    } else {
+      ctx.textAlign = "left"; ctx.font = "bold 36px " + FONT;
+      ctx.fillText(title + "（续）", M, 70);
+      top = otherTop;
+    }
+    /* 表头 */
+    let x = M;
+    ctx.font = headFont;
+    cols.forEach((c) => {
+      ctx.fillStyle = "#e6f4f1"; ctx.fillRect(x, top, c.px, headH);
+      ctx.strokeStyle = "#9db3ac"; ctx.lineWidth = 2;
+      ctx.strokeRect(x, top, c.px, headH);
+      ctx.fillStyle = "#0b4f47";
+      ctx.textAlign = c.t === "金额（元）" ? "right" : "left";
+      ctx.fillText(c.t, c.t === "金额（元）" ? x + c.px - 12 : x + 12, top + 13);
+      x += c.px;
+    });
+    let ry = top + headH;
+    ctx.font = cellFont;
+    if (!idxs.length) {
+      ctx.strokeStyle = "#9db3ac"; ctx.strokeRect(M, ry, contentW, 70);
+      ctx.fillStyle = "#66736f"; ctx.textAlign = "center";
+      ctx.fillText("这个月还没有付款记录", W / 2, ry + 18);
+      ry += 70;
+    }
+    idxs.forEach((ri, k) => {
+      const h = rowHeights[ri];
+      if (k % 2 === 1) { ctx.fillStyle = "#f7faf9"; ctx.fillRect(M, ry, contentW, h); }
+      let cx = M;
+      rowLines[ri].forEach((lines, ci) => {
+        ctx.strokeStyle = "#c3d2cc"; ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx, ry, cols[ci].px, h);
+        ctx.fillStyle = "#17201e";
+        if (ci === 3) ctx.font = "bold " + cellFont; else ctx.font = cellFont;
+        ctx.textAlign = ci === 3 ? "right" : (ci === 0 ? "center" : "left");
+        lines.forEach((l, li) => {
+          const tx = ci === 3 ? cx + cols[ci].px - 12 : (ci === 0 ? cx + cols[ci].px / 2 : cx + 12);
+          ctx.fillText(l, tx, ry + padY + li * lineH);
+        });
+        cx += cols[ci].px;
+      });
+      ry += h;
+    });
+    /* 末页：合计行 + 大写 + 签字栏 */
+    if (pageIdx === pages.length - 1) {
+      const th = 64;
+      ctx.fillStyle = "#eef4f2"; ctx.fillRect(M, ry, contentW, th);
+      ctx.strokeStyle = "#9db3ac"; ctx.lineWidth = 2; ctx.strokeRect(M, ry, contentW, th);
+      ctx.fillStyle = "#17201e"; ctx.font = "bold 32px " + FONT; ctx.textAlign = "left";
+      ctx.fillText("合计（" + rows.length + " 笔）", M + 12, ry + 15);
+      ctx.textAlign = "right";
+      const amtX = M + cols[0].px + cols[1].px + cols[2].px + cols[3].px - 12;
+      ctx.fillText(total.toFixed(2), amtX, ry + 15);
+      ry += th + 34;
+      ctx.textAlign = "left"; ctx.font = "32px " + FONT;
+      ctx.fillText("合计大写：" + amountUpper(total), M, ry);
+      ry += 110;
+      ctx.font = "30px " + FONT; ctx.fillStyle = "#44524d";
+      ctx.fillText("经办人签字：", M, ry);
+      ctx.fillText("审批人签字：", M + contentW / 2, ry);
+      ctx.strokeStyle = "#9db3ac"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(M + 200, ry + 44); ctx.lineTo(M + contentW / 2 - 90, ry + 44);
+      ctx.moveTo(M + contentW / 2 + 200, ry + 44); ctx.lineTo(M + contentW - 40, ry + 44);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#8a9791"; ctx.font = "24px " + FONT; ctx.textAlign = "center";
+    ctx.fillText("第 " + (pageIdx + 1) + " 页 / 共 " + pages.length + " 页", W / 2, H - 62);
+    return cv;
+  }
+
+  const jpegs = [];
+  for (let p = 0; p < pages.length; p++) {
+    const cv = drawPage(p, pages[p]);
+    const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.92));
+    jpegs.push(new Uint8Array(await blob.arrayBuffer()));
+  }
+  return {blob: assemblePdf(jpegs, W, H), title: title};
+}
+/* 把每页 JPEG 封装成 A4 横版 PDF（841.89 x 595.28 pt） */
+function assemblePdf(jpegs, pxW, pxH) {
+  const pageW = 841.89, pageH = 595.28;
+  const enc = new TextEncoder();
+  const chunks = []; let offset = 0;
+  const offsets = [];
+  function push(data) {
+    const b = typeof data === "string" ? enc.encode(data) : data;
+    chunks.push(b); offset += b.length;
+  }
+  function obj(num, body) {
+    offsets[num] = offset;
+    push(num + " 0 obj\n");
+    if (typeof body === "function") body(); else push(body);
+    push("\nendobj\n");
+  }
+  push("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  const n = jpegs.length;
+  const pageNums = jpegs.map((_, i) => 3 + i * 3);
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Count " + n + " /Kids [" +
+    pageNums.map((p) => p + " 0 R").join(" ") + "] >>");
+  jpegs.forEach((jpg, i) => {
+    const pageNum = 3 + i * 3, imgNum = pageNum + 1, contentNum = pageNum + 2;
+    obj(pageNum, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageW + " " + pageH +
+      "] /Resources << /XObject << /Im" + i + " " + imgNum + " 0 R >> >> /Contents " +
+      contentNum + " 0 R >>");
+    obj(imgNum, () => {
+      push("<< /Type /XObject /Subtype /Image /Width " + pxW + " /Height " + pxH +
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " +
+        jpg.length + " >>\nstream\n");
+      push(jpg);
+      push("\nendstream");
+    });
+    const content = "q " + pageW + " 0 0 " + pageH + " 0 0 cm /Im" + i + " Do Q";
+    obj(contentNum, "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+  });
+  const xrefPos = offset;
+  const totalObjs = 2 + n * 3;
+  let xref = "xref\n0 " + (totalObjs + 1) + "\n0000000000 65535 f \n";
+  for (let i = 1; i <= totalObjs; i++) {
+    xref += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+  }
+  push(xref);
+  push("trailer\n<< /Size " + (totalObjs + 1) + " /Root 1 0 R >>\nstartxref\n" +
+    xrefPos + "\n%%EOF");
+  return new Blob(chunks, {type: "application/pdf"});
+}
+let pdfBusy = false;
+async function shareVoucherPdf() {
+  if (pdfBusy) return;
+  pdfBusy = true;
+  const btns = [$("pdfBtn"), $("previewPdfBtn")];
+  btns.forEach((b) => { if (b) { b.disabled = true; b.textContent = "生成中…"; } });
+  try {
+    const out = await buildVoucherPdfBlob();
+    const fileName = "报销凭证-" + currentMonth + ".pdf";
+    const file = new File([out.blob], fileName, {type: "application/pdf"});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      await navigator.share({files: [file], title: out.title});
+      toast("已打开分享，可转发到微信");
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(out.blob);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast("PDF 已下载，可从文件里转发");
+    }
+  } catch (e) {
+    if (!(e && e.name === "AbortError")) toast("PDF 生成失败，请重试");
+  } finally {
+    pdfBusy = false;
+    btns.forEach((b) => { if (b) { b.disabled = false; b.textContent = "分享 PDF"; } });
+  }
+}
+$("pdfBtn").onclick = shareVoucherPdf;
+$("previewPdfBtn").onclick = shareVoucherPdf;
+
 $("csvBtn").onclick = () => {
   const rows = monthRecords().slice().sort((a, b) =>
     String(a.pay_date).localeCompare(String(b.pay_date)));
@@ -866,17 +1150,24 @@ $("previewBtn").onclick = () => {
   html += "<h3>按类别</h3><p>" + (Object.keys(byCat).length
     ? Object.keys(byCat).map((c) => esc(c) + " ¥" + byCat[c].toFixed(2)).join("　｜　")
     : "无") + "</p>";
-  html += "<h3>明细（" + rows.length + " 笔）</h3>";
-  if (!rows.length) html += "<p style='color:var(--muted)'>这个月还没有付款记录</p>";
-  rows.forEach((r) => {
-    const inv = r.invoice_file_url || r.invoice_url;
-    html += "<div style='border-bottom:1px solid var(--border);padding:8px 0'>" +
-      esc(r.pay_date || "") + "　" + esc(r.employee_name || "") + "　" + esc(r.category || "") +
-      "　<b>¥" + Number(r.amount || 0).toFixed(2) + "</b><br>" + esc(r.description || "") +
-      (r.pay_method ? "　（" + esc(r.pay_method) + "）" : "") +
-      (r.invoice_number && (r.description||"").indexOf(r.invoice_number) < 0 ? "<br>发票号：" + esc(r.invoice_number) : "") +
-      (inv ? "　<a href='" + esc(inv) + "' target='_blank'>下载发票</a>" : "") + "</div>";
-  });
+  html += "<h3>明细（" + rows.length + " 笔，每条一行）</h3>";
+  if (!rows.length) {
+    html += "<p style='color:var(--muted)'>这个月还没有付款记录</p>";
+  } else {
+    html += "<div class='detail-wrap'><table class='voucher detail'><thead><tr>" +
+      "<th>序号</th><th>日期</th><th>姓名</th><th class='num'>金额（元）</th><th>说明</th><th>类别</th><th>付款方式</th><th>发票号</th>" +
+      "</tr></thead><tbody>";
+    rows.forEach((r, i) => {
+      html += "<tr><td>" + (i + 1) + "</td><td>" + esc(r.pay_date || "") + "</td><td>" +
+        esc(String(r.employee_name || "").trim() || "（未填姓名）") + "</td><td class='amt-cell'>" +
+        Number(r.amount || 0).toFixed(2) + "</td><td>" + esc(r.description || "") + "</td><td>" +
+        esc(r.category || "其他") + "</td><td>" + esc(r.pay_method || "") + "</td><td class='inv-cell'>" +
+        esc(r.invoice_number || "") + "</td></tr>";
+    });
+    html += "<tr class='total'><td colspan='3'>合计（" + rows.length + " 笔）</td><td class='amt-cell'>" +
+      total.toFixed(2) + "</td><td colspan='4'>合计大写：" + esc(amountUpper(total)) + "</td></tr>";
+    html += "</tbody></table></div>";
+  }
   html += "<div class='sign-row'><div>经办人签字<div class='line'></div></div>" +
           "<div>审批人签字<div class='line'></div></div></div>";
   $("previewContent").innerHTML = html;
